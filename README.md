@@ -1,62 +1,150 @@
 # TFG Companion
 
-A client-side helper mod for [TerraFirmaGreg-Modern](https://github.com/TerraFirmaGreg-Team/Modpack-Modern) (Minecraft 1.20.1, Forge 47.4.x), with its own website that runs on your PC while you play.
+A helper for the Minecraft modpack [TerraFirmaGreg-Modern](https://github.com/TerraFirmaGreg-Team/Modpack-Modern). It adds a few aids to the game and a website that runs on your own PC while you play, with structures in 3D, crafting plans, ores, storage and timers.
 
-## In game
+![The Structures page showing the Electric Blast Furnace in 3D, with the list of blocks it needs](docs/structures.webp)
 
-- **Anvil guide, earned.** The first time you forge something you are on your own. Once you have finished an item by yourself, the guide unlocks for it in that world: with the item and a plan on a TFC anvil, a strip above the window shows the shortest hit sequence, outlines the next button, and shows the rating you will reach and how many extra hits you can still afford. A wrong hit is simply solved again from where you are. It never presses anything for you.
-- **Goals.** Pin crafting plans and structures on the website. The HUD shows what is still missing for one goal or for all of them together, counting your inventory and the containers you have opened. Parts you have already crafted reduce the raw materials. "Show next goal" can be bound to a key in the controls menu.
-- **Timers.** Look at something that is working (a sealed barrel, pit kiln, charcoal pit, bloomery, composter, drying bricks, saplings, crops, fertilised eggs, Firmalife drying mats, smoking strings and compost tumblers) and the companion remembers when it is done and says so in chat, wherever you are. Crops and saplings are estimates. It never looks at things you have not stood in front of.
-- **Structure outline.** "Show in world" on the website projects a multiblock where you right-click.
+**A guide, not a cheat.** The companion never clicks or crafts for you. It never shows where a vein is, or what is in a container you have not opened. The anvil guide helps with an item only after you have forged it once by yourself.
 
-Press **J** (or run `/companion`) to open the website, normally at <http://localhost:25580/>. On the website the keys **1** to **9** switch pages like the hotbar, and **/** jumps to the search.
-
-## Website
-
-| Page | What it does |
-| --- | --- |
-| Now | What is ready, what is still running, what is about to rot, your goals, climate, food and nutrients, live |
-| Structures | GregTech multiblocks and field guide structures in 3D: rotate, step through layers, see which hatches fit where, block list against what you have |
-| Crafting | Crafting tree for any item with batches and total raw materials. Choose your machine tier, swap recipes, stop at ingots |
-| Smithing | Hit sequence for every anvil recipe you have forged once |
-| Metals | Alloy calculator, forging and melting temperatures, fuels |
-| Ores | Pick an ore and see which veins hold it, most plentiful first: rock, height or depth, biome, and which small rocks to look for on the ground or in caves. Pack data only, never the position of a vein |
-| Crops | What grows where you are standing |
-| Storage | Every container you have opened as a grid of slots, and "Where did I put it?" across all of them. The Food view lists what rots first, including food in small vessels you carry and on food shelves |
-| Make now | Everything one recipe away from what you have, and what lacks just one thing. Things your goals need come first |
-
-All data is read from the pack you have installed, so it matches your version. The first start in a world exports it (about 10 seconds to a minute, you can keep playing), and again only when mods or recipes change.
+[Install](#install) · [First steps](#first-steps) · [In the game](#in-the-game) · [The website](#the-website) · [Commands and settings](#commands-and-settings) · [Servers](#servers) · [Privacy](#privacy) · [Known limits](#known-limits) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 ## Install
 
-Put `build/libs/tfg-companion-1.20.1-0.4.0.jar` into the `mods` folder of your instance and remove any older version. It is client-only and also works when a server does not have it.
+You need TerraFirmaGreg-Modern for Minecraft 1.20.1 with Forge 47. The current version was made and tested with pack version 0.13.19.
 
-Everything works on servers too. Servers do not send ore generation to players, so there the Ores page reads the veins from the pack files on your own PC. If a server owner changed the veins, the page shows the pack's version.
+1. Download the `.jar` file from the [latest release](https://github.com/paullukashuber/tfg-companion/releases/latest).
+2. Put it into the `mods` folder of your TerraFirmaGreg instance. When updating, delete the older TFG Companion file there.
+3. Start the game.
 
-## Settings and commands
+Only you need the mod. Servers and the people you play with do not.
 
-`config/tfgcompanion-client.toml` has switches for the anvil guide, goal list and container memory, the HUD position, and the port. `/companion export` exports again, `/companion guide always` shows the anvil guide for every item from the start, `/companion guide earned` goes back to unlocking. `/companion timers off` stops the messages about finished things. `/companion cleargoal` removes all goals.
+## First steps
 
-`allowLan = true` lets a phone or tablet in your network open the site at your PC's IP address. Everyone in that network can then see your live game data and change your goal, so leave it off elsewhere.
+1. Join a world. The companion now reads recipes, icons and structures from your pack. This takes between 10 seconds and a minute, and you can keep playing. It happens again only when mods or recipes change.
+2. Press **J** to open the website, normally at <http://localhost:25580/>.
+3. Choose something you want to build under **Structures** or **Crafting** and click **Pin as goal**. What is still missing then shows on your screen in the game.
+4. Open your chests once, so that the companion can count what is in them.
+
+## In the game
+
+| | |
+| --- | --- |
+| ![The goal list on the right, and the see-through outline of an Electric Blast Furnace](docs/outline.jpg) | ![The anvil window with the hit sequence above it](docs/anvil.jpg) |
+| Goal list and structure outline | Anvil guide, here with iron that is still too cold |
+
+- **Goals.** The list shows what is missing for one goal, or for all of them together. It counts your inventory and the containers you have opened. Parts you have already crafted reduce the raw materials.
+- **Structure outline.** Click **Show in world** on the website, then right-click a block. The structure appears there as an outline to build into.
+- **Anvil guide.** Above the TFC anvil you see the shortest hit sequence, the button to press next, the rating you will reach and how many extra hits you can still afford. After a wrong hit it finds a new way from where you are.
+- **Timers.** Look at something that is working, and the companion tells you in chat when it is done, wherever you are. It knows sealed barrels, pit kilns, charcoal pits, bloomeries, composters, drying bricks, nest boxes, crops and saplings. From Firmalife it knows drying mats, smoking strings and compost tumblers.
+
+## The website
+
+![The Now page with finished and running devices, a goal and the player's nutrients](docs/now.webp)
+
+| Page | What it does |
+| --- | --- |
+| **Now** | What is ready, what is still running and what is about to rot. Your goals, the climate, your nutrients and which food helps most |
+| **Structures** | GregTech multiblocks and structures from the field guide in 3D. Step through the layers, see which hatches fit where, and compare the blocks with what you have |
+| **Crafting** | Crafting tree for any item, with batches and total raw materials. Choose your machine tier, swap recipes or stop at ingots |
+| **Smithing** | Hit sequences for the anvil recipes you have forged once |
+| **Metals** | Alloy calculator, forging and melting temperatures, fuels |
+| **Ores** | Which veins hold an ore, at what height and in which rock and biome, and which small rocks give them away |
+| **Crops** | What grows where you are standing |
+| **Storage** | Every container you have opened, with "Where did I put it?" across all of them. The Food view lists what rots first |
+| **Make now** | What you can make with what you have, and what lacks just one thing |
+
+Everything is read from your installed pack, so it matches your version. The keys **1** to **9** switch pages, and **/** jumps to the search.
+
+<details>
+<summary>More pictures</summary>
+
+![The Crafting page with the crafting tree of an LV Electric Motor and its raw materials](docs/crafting.webp)
+
+![The Ores page listing the veins that contain cassiterite](docs/ores.webp)
+
+</details>
+
+The website pictures show sample data.
+
+## Commands and settings
+
+| Command | What it does |
+| --- | --- |
+| `/companion` | Opens the website, like **J** |
+| `/companion guide always` | Shows the anvil guide for every item from the start |
+| `/companion guide earned` | Shows it only for items you have forged once (default) |
+| `/companion timers on` or `off` | Switches the chat messages about finished things |
+| `/companion cleargoal` | Removes all goals |
+| `/companion export` | Reads the pack's data again |
+
+In the controls menu under "TFG Companion" you can change the **J** key and set one for "Show next goal".
+
+The settings are in `config/tfgcompanion-client.toml` in the instance folder:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `anvilGuide` | `true` | Anvil guide in the game |
+| `earnAnvilGuide` | `true` | Guide only items you have forged once |
+| `goalHud` | `true` | Goal list on the screen |
+| `hudRight`, `hudTopPercent` | `4`, `45` | Its distance from the right edge, and its height in percent of the screen |
+| `rememberContainers` | `true` | Remember what was in containers you opened |
+| `timerMessages` | `true` | Chat messages about finished things |
+| `enabled` | `true` | Run the website |
+| `port` | `25580` | Port of the website. If it is taken, the next nine are tried |
+| `allowLan` | `false` | Let other devices in your network open the website |
+| `autoExport` | `true` | Read the pack's data again when mods or recipes changed |
+
+### On a phone or tablet
+
+Set `allowLan = true`, restart the game and open `http://<IP address of your PC>:25580/` on the other device. Everyone in the same network can then see your live game data, including your position. They can also change your goals, dismiss timers, show a structure outline and start an export. Turn it on only in a network you trust.
+
+## Servers
+
+The companion works on servers that do not have it. Two things are different there:
+
+- **Ores** come from the pack files on your PC, because servers do not send them. If the server's owner changed the veins, the page shows the pack's version.
+- **Time** also passes while others play without you, so food rots and devices finish in the meantime.
 
 ## Privacy
 
-Nothing is sent to the internet. The site listens only on your own PC unless you turn on `allowLan`. Data is stored in the `tfgcompanion` folder of the instance.
+The companion sends nothing to the internet. The website is reachable only from your own PC unless you turn on `allowLan`. Its data is in the `tfgcompanion` folder of the instance.
 
-## Build and test
+## Known limits
 
-Needs JDK 17, plus a JDK 21 or newer for Gradle's Minecraft setup (`tools_java` in `gradle.properties`). Set `pack_dir` in `gradle-local.properties` to an installed pack; the mod compiles against its jars.
+- Times for crops and saplings are estimates. Crops also need the right temperature and water.
+- A timer starts only after you have looked at the thing for about a second. Ovens, pots, firepits and torches are not tracked.
+- What is inside backpacks and lunchboxes is not counted.
+- Fluids are listed in plans but not counted.
+- Playing together was tested in a world opened to LAN. Timers and food have not been tested on a dedicated server, and neither have the timers for smoking strings and compost tumblers at all.
+- The companion is in English only.
 
-```powershell
-./gradlew test assemble
+Something wrong? Please [open an issue](https://github.com/paullukashuber/tfg-companion/issues/new/choose).
+
+## Build it yourself
+
+You need JDK 17, a second JDK from version 21 up, and an installed pack. Create `gradle-local.properties` with the path to the pack:
+
+```properties
+pack_dir=C:/Users/you/curseforge/minecraft/Instances/TerraFirmaGreg-Modern
 ```
 
-```powershell
-node --test src/test/web/planner.test.mjs src/test/web/solver.test.mjs src/test/web/finder.test.mjs src/test/web/veins.test.mjs src/test/web/keep.test.mjs
+Then build the mod. It ends up in `build/libs`.
+
+```sh
+./gradlew assemble
 ```
 
-Run the Gradle tests first: they write the cases the website's solver is compared with. To edit the website without rebuilding, start the game with `-Dtfgcompanion.web=<path to src/main/resources/companion_web>`.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the JDK setup, the tests and working on the website.
 
-## Licence
+## Credits and licence
 
-LGPL-3.0-or-later. The website bundles [three.js](https://threejs.org) (MIT) and the font [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, see `companion_web/fonts/OFL.txt`).
+TFG Companion is free software under the [LGPL-3.0-or-later](LICENSE), which builds on the [GPL-3.0](COPYING).
+
+It includes:
+
+- [three.js](https://threejs.org) r182, [MIT licence](src/main/resources/companion_web/vendor/three-LICENSE.txt)
+- [Instrument Sans](https://github.com/Instrument/instrument-sans), [SIL Open Font License](src/main/resources/companion_web/fonts/OFL.txt)
+
+It builds on the work of [TerraFirmaGreg](https://github.com/TerraFirmaGreg-Team/Modpack-Modern), [TerraFirmaCraft](https://github.com/TerraFirmaCraft/TerraFirmaCraft), [GregTech CEu Modern](https://github.com/GregTechCEu/GregTech-Modern), [Firmalife](https://github.com/eerussianguy/firmalife) and [EMI](https://github.com/emilyploszaj/emi). None of their files are in this repository. The game graphics in the pictures belong to their authors.
+
+This is an unofficial fan project. It is not affiliated with or endorsed by the TerraFirmaGreg team, the authors of these mods, Mojang or Microsoft.

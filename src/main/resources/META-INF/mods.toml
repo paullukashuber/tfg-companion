@@ -1,11 +1,14 @@
 modLoader="javafml"
 loaderVersion="[47,)"
 license="LGPL-3.0-or-later"
+issueTrackerURL="https://github.com/paullukashuber/tfg-companion/issues"
 
 [[mods]]
 modId="tfgcompanion"
 version="${version}"
 displayName="TFG Companion"
+authors="Paul-Lukas Huber"
+displayURL="https://github.com/paullukashuber/tfg-companion"
 description='''Smithing guide, multiblock viewer, crafting trees and a live local website for TerraFirmaGreg.'''
 # Client-only: never blocks joining a server that does not have it.
 displayTest="IGNORE_ALL_VERSION"

@@ -1,0 +1,11 @@
+name: Idea
+description: Suggest something the companion could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help you, and when?
+      description: The companion does not automate play or show anything you could not know yourself, such as vein positions.
+    validations:
+      required: true
