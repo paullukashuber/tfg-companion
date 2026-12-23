@@ -29,8 +29,8 @@ Only you need the mod. Servers and the people you play with do not.
 
 | | |
 | --- | --- |
-| ![The goal list on the right, and the see-through outline of an Electric Blast Furnace](docs/outline.jpg) | ![The anvil window with the hit sequence above it](docs/anvil.jpg) |
-| Goal list and structure outline | Anvil guide, here with iron that is still too cold |
+| ![A see-through Electric Blast Furnace standing in the world, with the goal list on the right](docs/outline.jpg) | ![The anvil window with the hit sequence above it](docs/anvil.jpg) |
+| Goal list and structure outline | Anvil guide with the hits, the rating and the spare hits |
 
 - **Goals.** The list shows what is missing for one goal, or for all of them together. It counts your inventory and the containers you have opened. Parts you have already crafted reduce the raw materials.
 - **Structure outline.** Click **Show in world** on the website, then right-click a block. The structure appears there as an outline to build into.
