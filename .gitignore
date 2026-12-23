@@ -1,0 +1,6 @@
+build/
+.gradle/
+gradle-local.properties
+run/
+node_modules/
+.idea/

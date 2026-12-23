@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { duration, foodList, isRotten, isUrgent, mealFor, remaining, timerList, undated } from '../../../src/main/resources/companion_web/js/keep.js';
+
+const food = (id, rot, nut = [0, 0, 0, 0, 0], hunger = 4) => ({ id, n: 1, rot, nut, hunger });
+test('time reads as game time and play time', () => {
+  assert.equal(duration(72000), '3 days (1 h)');
+  assert.equal(duration(24000), '1 day (20 min)');
+  assert.equal(duration(36000), '1.5 days (30 min)');
+  assert.equal(duration(8000), '8 hours (7 min)');
+  assert.equal(duration(500), 'under an hour (25 s)');
+  assert.equal(duration(-5), 'under an hour (0 s)');
+  assert.equal(duration(240000), '10 days (3 h 20 min)');
+});
+test('rotten first, forever last', () => {
+  const list = foodList({ carriedFood: [food('a', -1), food('b', 900)], containers: { x: { food: [food('c', 0), food('d', 500)] }, y: {} } });
+  assert.deepEqual(list.map(f => f.id), ['c', 'd', 'b', 'a']);
+  assert.equal(list[0].place.food.length, 2);
+  assert.equal(undated({ containers: { x: { food: [] }, y: {} } }), 1);
+});
+test('forever is neither rotten nor urgent, and rot passes while the page is open', () => {
+  assert.ok(!isRotten(food('a', -1), 10) && !isUrgent(food('a', -1), 10));
+  assert.ok(isRotten(food('a', 0), 10) && isRotten(food('a', 10), 10) && !isUrgent(food('a', 10), 10));
+  assert.ok(isUrgent(food('a', 11), 10) && !isUrgent(food('a', 48010), 10));
+});
+test('the meal fixes the weakest nutrient with edible food', () => {
+  const nutrition = { grain: .5, fruit: .2, vegetables: .6, protein: .9, dairy: .3 };
+  const meal = mealFor({ tick: 100, nutrition, food: 18, carriedFood: [food('late', 900, [0, 1, 0, 0, 0]), food('soon', 500, [0, 1, 0, 0, 0]), food('weak', 200, [0, .3, 0, 0, 0]), food('rotten', 0, [0, 2, 0, 0, 0]), { ...food('raw', 900, [0, 2, 0, 0, 0]), fx: ['parasites'] }, { ...food('mint', 0, [0, 0, 0, 0, 0]), fx: ['cooling'] }, food('seed', 900, [0, 3, 0, 0, 0], 0), food('bread', 900, [2, 0, 0, 0, 0])] });
+  assert.equal(meal.nutrient, 'Fruit');
+  assert.deepEqual(meal.foods.map(f => f.id), ['soon', 'late', 'weak']);
+  assert.equal(mealFor({ tick: 1 }), null);
+  assert.deepEqual(mealFor({ tick: 1, nutrition }).foods, []);
+});
+test('timers', () => {
+  const timers = { a: { end: 900, ready: false, kind: 'kiln' }, b: { end: 500, ready: false, kind: 'crop', about: true }, c: { end: 950, ready: true, kind: 'barrel' } };
+  assert.deepEqual(timerList({ timers }).map(t => t.key), ['c', 'b', 'a']);
+  assert.equal(remaining(timers.c, 0), 'Ready');
+  assert.equal(remaining(timers.b, 600), 'Any time now');
+  assert.equal(remaining({ ...timers.b, end: 24000 }, 0), 'about 1 day (20 min)');
+});

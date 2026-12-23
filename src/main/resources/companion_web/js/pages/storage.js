@@ -1,0 +1,65 @@
+import { db, fmt, h, live, nameOf, onLive, slot } from '../data.js';
+import { duration, foodList, isRotten, harms, isUrgent, traitText, undated } from '../keep.js';
+
+const stackOf = id => db.byId.get(id)?.[0] ?? -1;
+export const itemName = id => { const s = stackOf(id); return s >= 0 ? nameOf(s) : id; };
+const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
+
+export default function (root, args) {
+  let query = '', view = args?.path === 'food' ? 'food' : 'all';
+  const out = h('div');
+  const places = () => {
+    const s = live.state;
+    return [{ name: 'On you', where: '', items: Object.entries(s.inventory || {}) },
+      ...Object.values(s.containers || {}).map(c => ({ name: c.name, where: `${c.x}, ${c.y}, ${c.z}${c.dim === s.dim ? '' : ` in ${c.dim.split(':').pop().replace(/_/g, ' ')}`}, seen ${ago(c.seen)}`, items: Object.entries(c.items), far: c.dim === s.dim ? Math.hypot(c.x - s.x, c.y - s.y, c.z - s.z) : Infinity })).sort((a, b) => a.far - b.far)];
+  };
+  /** One container as a grid of slots. The line below names the item under the pointer or focus. */
+  const chest = p => {
+    const total = p.items.reduce((n, [, k]) => n + k, 0), rest = p.items.length ? `${plural(p.items.length, 'kind', 'kinds')}, ${plural(total, 'item', 'items')}` : 'Empty';
+    const cap = h('p', { className: 'cap' }, rest);
+    const say = text => () => { cap.textContent = text; };
+    return h('section', { className: 'chest' }, h('div', { className: 'head' }, h('h2', null, p.name), h('span', { className: 'muted' }, p.where)),
+      h('div', { className: 'slots' }, p.items.sort((a, b) => b[1] - a[1]).map(([id, n]) => { const text = `${itemName(id)}, ${fmt(n)}`; return slot(stackOf(id), n, 32, { 'aria-label': `${text}. Show everywhere`, onclick: () => { query = input.value = itemName(id); draw(); input.focus(); }, onmouseenter: say(text), onfocus: say(text), onmouseleave: say(rest), onblur: say(rest) }); })), cap);
+  };
+  const drawFood = words => {
+    const s = live.state, all = foodList(s), old = undated(s);
+    const rows = all.filter(f => words.every(w => itemName(f.id).toLowerCase().includes(w) || f.id.includes(w)));
+    out.replaceChildren(h('div', { className: 'stack' },
+      h('p', { className: 'lead' }, 'What rots first is at the top. Days are days in the game, with the time to play that long behind them. They also pass while others play on your server.'),
+      old ? h('p', { className: 'lead' }, `${plural(old, 'container was', 'containers were')} last opened with an older version. Open ${old === 1 ? 'it' : 'them'} once more to see how long the food in ${old === 1 ? 'it' : 'them'} keeps.`) : null,
+      rows.length ? h('div', { className: 'rows food' }, rows.slice(0, 300).map(f => h('div', null,
+        h('div', { className: 'item' }, slot(stackOf(f.id), f.n), h('span', null, h('b', null, itemName(f.id)), h('small', null, traitText(f.traits)), harms(f).length ? h('small', { className: 'bad' }, `Has ${harms(f).join(', ')}`) : null)),
+        h('span', { className: 'muted' }, `${f.in ? `${f.in}, ` : ''}${f.place ? `${f.place.name} at ${f.place.x}, ${f.place.y}, ${f.place.z}${f.place.dim === s.dim ? '' : ` in ${f.place.dim.split(':').pop().replace(/_/g, ' ')}`}` : 'on you'}`),
+        h('span', { className: 'num', 'data-rot': f.rot }))))
+        : h('p', { className: 'empty' }, words.length ? 'No food you have seen matches.' : 'No food seen yet. Open your chests, vessels and barrels once in the game.')));
+    clock(s);
+  };
+  const clock = s => {
+    for (const el of out.querySelectorAll('[data-rot]')) {
+      const f = { rot: +el.dataset.rot }, rotten = isRotten(f, s.tick), text = f.rot < 0 ? 'Keeps forever' : rotten ? 'Rotten' : duration(f.rot - s.tick);
+      if (el.textContent !== text) el.textContent = text;
+      el.className = `num${rotten || isUrgent(f, s.tick) ? ' bad' : ''}`;
+    }
+  };
+  const draw = () => {
+    if (!live.state.inWorld) { out.replaceChildren(h('p', { className: 'empty' }, 'Join a world to see your items.')); return; }
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean), all = places();
+    if (view === 'food') return drawFood(words);
+    if (!words.length) { out.replaceChildren(h('div', { className: 'chests' }, all.map(chest)), all.length === 1 ? h('p', { className: 'empty' }, 'Open a chest or barrel once in the game and its contents show up here.') : ''); return; }
+    const found = new Map();
+    for (const p of all) for (const [id, n] of p.items) if (words.every(w => itemName(id).toLowerCase().includes(w) || id.includes(w))) { const e = found.get(id) || { n: 0, at: [] }; e.n += n; e.at.push([p, n]); found.set(id, e); }
+    out.replaceChildren(found.size ? h('div', { className: 'rows' }, [...found].sort((a, b) => b[1].n - a[1].n).slice(0, 200).map(([id, e]) => h('div', { style: { gridTemplateColumns: 'minmax(0, 1fr) auto' } },
+      h('div', { className: 'item' }, slot(stackOf(id)), h('span', null, h('b', null, itemName(id)), e.at.map(([p, n]) => h('small', null, `${fmt(n)} ${p.where ? `in ${p.name} at ${p.where}` : 'on you'}`)))), h('b', { style: { fontSize: '1.3rem' } }, fmt(e.n)))))
+      : h('p', { className: 'empty' }, 'Not in anything you have opened so far.'));
+  };
+  const input = h('input', { type: 'search', placeholder: 'Where did I put it?', 'aria-label': 'Search your items', oninput: e => { query = e.target.value; draw(); } });
+  const tabs = [['all', 'Everything', '#/storage'], ['food', 'Food', '#/storage/food']].map(([id, name, href]) => h('a', { className: 'btn', href, 'data-id': id }, name));
+  const mark = () => tabs.forEach(t => (t.dataset.id === view ? t.setAttribute('aria-current', 'true') : t.removeAttribute('aria-current')));
+  mark();
+  root.append(h('div', { className: 'page' }, h('div', { className: 'head' }, h('div', { className: 'row' }, h('h1', null, 'Storage'), h('div', { className: 'row', style: { gap: '6px' } }, tabs)), h('div', { style: { flex: '0 1 420px' } }, input)), out));
+  let last = '';
+  const off = onLive(s => { const key = JSON.stringify([s.inventory, s.containers, s.carriedFood, s.inWorld]); if (key !== last) { last = key; draw(); } else if (view === 'food') clock(s); });
+  draw();
+  return { destroy: off, update: next => { view = next.path === 'food' ? 'food' : 'all'; mark(); draw(); } };
+}

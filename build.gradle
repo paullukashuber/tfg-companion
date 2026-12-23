@@ -1,0 +1,61 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.119'
+}
+
+version = mod_version
+group = 'dev.tfgcompanion'
+base { archivesName = 'tfg-companion-1.20.1' }
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
+
+def packDir = {
+    def f = file('gradle-local.properties')
+    if (f.exists()) {
+        def p = new Properties()
+        f.withInputStream { p.load(it) }
+        if (p.pack_dir) return p.pack_dir
+    }
+    if (project.pack_dir) return project.pack_dir
+    throw new GradleException('Set pack_dir in gradle-local.properties to your TerraFirmaGreg-Modern instance folder')
+}()
+
+legacyForge { version = forge_version }
+
+// Decompiling Minecraft needs Java 21+; the mod itself is built with 17. Set tools_java to any newer JDK major you have.
+tasks.withType(net.neoforged.nfrtgradle.NeoFormRuntimeTask).configureEach {
+    javaExecutable = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(tools_java as int) }
+            .map { it.executablePath.asFile.absolutePath }
+}
+
+repositories {
+    mavenCentral()
+    // The pack's own mods folder, addressed as pack:<jar name>:local (the remapper needs real module coordinates).
+    ivy {
+        url = file("$packDir/mods").toURI()
+        patternLayout { artifact '[module].[ext]' }
+        metadataSources { artifact() }
+        content { includeGroup 'pack' }
+    }
+}
+
+dependencies {
+    // Compile against the jars the pack really ships, so API drift shows up at build time.
+    // TFC itself is bundled in the TerraFirmaGreg-Core jar.
+    ['TerraFirmaGreg-Core-Modern-*.jar', 'gtceu-*.jar', 'ldlib-forge-*.jar', 'emi-1*.jar', 'Patchouli-*.jar', 'Firmalife-*.jar'].each { pat ->
+        def m = fileTree("$packDir/mods") { include pat }
+        if (m.isEmpty()) throw new GradleException("No $pat in $packDir/mods")
+        modCompileOnly "pack:${m.singleFile.name - '.jar'}:local"
+    }
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testImplementation 'com.google.code.gson:gson:2.10'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+    inputs.property 'version', version
+    filesMatching('META-INF/mods.toml') { expand version: project.version }
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+test { useJUnitPlatform(); testLogging { showStandardStreams = true } }

@@ -1,0 +1,39 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="LGPL-3.0-or-later"
+
+[[mods]]
+modId="tfgcompanion"
+version="${version}"
+displayName="TFG Companion"
+description='''Smithing guide, multiblock viewer, crafting trees and a live local website for TerraFirmaGreg.'''
+# Client-only: never blocks joining a server that does not have it.
+displayTest="IGNORE_ALL_VERSION"
+
+[[dependencies.tfgcompanion]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.tfgcompanion]]
+modId="tfc"
+mandatory=true
+versionRange="[3.2,)"
+ordering="AFTER"
+side="CLIENT"
+
+[[dependencies.tfgcompanion]]
+modId="gtceu"
+mandatory=true
+versionRange="[7.0,)"
+ordering="AFTER"
+side="CLIENT"
+
+[[dependencies.tfgcompanion]]
+modId="emi"
+mandatory=true
+versionRange="[1.1,)"
+ordering="AFTER"
+side="CLIENT"

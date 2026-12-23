@@ -1,0 +1,106 @@
+package dev.tfgcompanion.live;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import org.junit.jupiter.api.Test;
+
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class GoalsTest {
+    private static JsonObject json(String s) { return JsonParser.parseString(s.replace('\'', '"')).getAsJsonObject(); }
+    private static JsonObject goal(String name, String id, int count) {
+        return json("{'name':'" + name + "','plan':'" + name + "*1','items':[{'ids':['" + id + "'],'name':'" + id + "','count':" + count + "},{'ids':['x:" + name + "'],'name':'own','count':1}]}");
+    }
+    private static String shown(JsonObject goals) {
+        final JsonObject v = Goals.view(goals, Map.of());
+        return !v.has("items") ? null : v.has("name") ? v.get("name").getAsString() : "All";
+    }
+    /** "id have/count" of every row. */
+    private static String rows(JsonObject goals, Map<String, Integer> stock) {
+        final StringBuilder s = new StringBuilder();
+        for (var e : Goals.view(goals, stock).getAsJsonArray("items")) {
+            final JsonObject r = e.getAsJsonObject();
+            s.append(r.getAsJsonArray("ids").get(0).getAsString()).append(' ').append(r.get("have")).append('/').append(r.get("count")).append("; ");
+        }
+        return s.toString().trim();
+    }
+    /** Two plates per machine, one ingot per plate. */
+    private static JsonObject machine(String name, int count, int base) {
+        return json("{'name':'" + name + "','plan':'x','steps':[{'id':'m:" + name + "','name':'M','root':" + count + ",'base':" + base + ",'made':1,'in':[[1,2]]},{'id':'m:plate','name':'Plate','made':1,'in':[[2,1]]},{'id':'m:ingot','name':'Ingot'}]}");
+    }
+
+    @Test
+    void addsReplacesShowsAndRemoves() {
+        JsonObject g = Goals.add(Goals.add(Goals.empty(), goal("a", "m:iron", 3)), goal("b", "m:iron", 4));
+        assertEquals("b", shown(g));
+        g = Goals.add(g, goal("a", "m:iron", 9));
+        assertEquals(2, g.getAsJsonArray("list").size(), "same plan replaces");
+        assertEquals("a", shown(g));
+        g = Goals.next(g);
+        assertEquals("b", shown(g));
+        g = Goals.next(g);
+        assertEquals("All", shown(g));
+        assertEquals("m:iron 5/13; x:a 0/1; x:b 0/1;", rows(g, Map.of("m:iron", 5)));
+        assertEquals("a", shown(Goals.next(g)));
+        g = Goals.remove(g, "g:b|b*1");
+        assertEquals("a", shown(g), "the sum of one goal is that goal");
+        assertNull(shown(Goals.remove(g, "g:a|a*1")));
+        assertNull(shown(Goals.next(Goals.empty())));
+    }
+
+    @Test
+    void plansFollowTheStock() {
+        final JsonObject g = Goals.add(Goals.empty(), machine("a", 3, 1));
+        assertEquals("m:ingot 0/6;", rows(g, Map.of()));
+        assertEquals("m:ingot 1/2;", rows(g, Map.of("m:plate", 4, "m:ingot", 1)), "made plates need no ingots");
+        final var todo = Goals.view(g, Map.of("m:plate", 4)).getAsJsonArray("todo");
+        assertEquals(2, todo.size());
+        assertEquals("Plate", todo.get(0).getAsJsonObject().get("name").getAsString(), "parts before the machine");
+        assertEquals(1, Goals.view(g, Map.of("m:plate", 6)).getAsJsonArray("todo").size(), "only the machine is left");
+        assertEquals("m:ingot 0/6;", rows(g, Map.of("m:a", 1)), "owned before pinning");
+        assertEquals("m:ingot 0/2;", rows(g, Map.of("m:a", 3)));
+        assertEquals("", rows(g, Map.of("m:a", 4)), "all made");
+    }
+
+    @Test
+    void fluidsAndSpecialItemsAreNeverOwned() {
+        // Head from a filled mold, which takes 144 mB of metal (one ingot) and an empty mold with the same id.
+        final JsonObject g = Goals.add(Goals.empty(), json("{'name':'head','steps':[{'id':'m:head','name':'Head','root':1,'made':1,'in':[[1,1]]},{'id':'m:mold','name':'Filled','special':true,'made':1,'in':[[2,144],[3,1]]},{'id':'m:metal','name':'Metal','fluid':true,'made':144,'in':[[4,1]]},{'id':'m:mold','name':'Mold'},{'id':'m:ingot','name':'Ingot'}]}"));
+        assertEquals("m:mold 1/1; m:ingot 0/1;", rows(g, Map.of("m:mold", 1, "m:metal", 999)));
+        assertEquals(2, Goals.view(g, Map.of("m:mold", 1)).getAsJsonArray("todo").size(), "filled mold and head, not the metal");
+        final JsonObject raw = Goals.view(Goals.add(Goals.empty(), json("{'name':'h','steps':[{'id':'m:head','name':'Head','root':2,'made':1,'in':[[1,144]]},{'id':'m:metal','name':'Metal','fluid':true}]}")), Map.of());
+        assertEquals(0, raw.getAsJsonArray("items").size());
+        assertEquals(288, raw.getAsJsonArray("fluids").get(0).getAsJsonObject().get("count").getAsInt());
+    }
+
+    @Test
+    void allGoalsShareOneStock() {
+        final JsonObject g = Goals.show(Goals.add(Goals.add(Goals.empty(), machine("a", 1, 0)), machine("b", 1, 0)), Goals.ALL);
+        final String before = g.toString();
+        assertEquals("m:ingot 0/2;", rows(g, Map.of("m:plate", 2)), "both goals want the same two plates");
+        assertEquals("m:ingot 3/4;", rows(g, Map.of("m:ingot", 3)));
+        assertEquals(before, g.toString());
+    }
+
+    @Test
+    void readsOldFilesAndDropsDamage() {
+        assertEquals("a", shown(Goals.load(json("{'goal':" + goal("a", "m:iron", 1) + "}"))));
+        assertNull(shown(Goals.load(json("{'goal':{'name':'x'}}"))));
+        assertNull(shown(Goals.load(json("{}"))));
+        final JsonObject saved = Goals.show(Goals.add(Goals.add(Goals.empty(), goal("a", "m:iron", 3)), goal("b", "m:iron", 4)), Goals.ALL);
+        final JsonObject file = new JsonObject();
+        file.add("goals", saved);
+        assertEquals(saved, Goals.load(file));
+        file.getAsJsonObject("goals").getAsJsonArray("list").add(7);
+        assertEquals(2, Goals.load(file).getAsJsonArray("list").size());
+    }
+
+    @Test
+    void rejectsMalformed() {
+        assertTrue(Goals.valid(goal("a", "m:iron", 1)));
+        assertTrue(Goals.valid(machine("a", 1, 0)));
+        for (String bad : new String[]{"{}", "{'name':'x','items':[]}", "{'name':'x','items':[{'ids':[],'name':'y','count':1}]}", "{'name':'x','items':[{'ids':['a'],'name':'y','count':0}]}", "{'name':'x','steps':[{'id':'a','name':'a','root':1,'made':1,'in':[[0,1]]}]}", "{'name':'x','steps':[{'id':'a','name':'a','made':0,'in':[]}]}", "{'name':{},'items':[{'ids':['a'],'name':'y','count':1}]}"}) assertFalse(Goals.valid(json(bad)), bad);
+    }
+}
