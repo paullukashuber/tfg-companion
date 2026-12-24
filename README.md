@@ -43,7 +43,7 @@ Only you need the mod. Servers and the people you play with do not.
 
 | Page | What it does |
 | --- | --- |
-| **Now** | What is ready, what is still running and what is about to rot. Your goals, the climate, your nutrients and which food helps most |
+| **Now** | What is ready, what is still running and what is about to rot. Your goals, the climate, your nutrients and which food helps most. The way to the next age: what you can do now, and what comes after |
 | **Structures** | GregTech multiblocks and structures from the field guide in 3D. Step through the layers, see which hatches fit where, and compare the blocks with what you have |
 | **Crafting** | Crafting tree for any item, with batches and total raw materials. Choose your machine tier, swap recipes or stop at ingots |
 | **Smithing** | Hit sequences for the anvil recipes you have forged once |
@@ -113,7 +113,8 @@ The companion sends nothing to the internet. The website is reachable only from 
 ## Known limits
 
 - Times for crops and saplings are estimates. Crops also need the right temperature and water.
-- A timer starts only after you have looked at the thing for about a second. Ovens, pots, firepits and torches are not tracked.
+- The way to the next age follows the pack's quest book, so it knows only what the book has ticked off. It lists some alternatives the book gives, such as panning for copper, until you have finished the step they lead to. The book's path ends at IV.
+- A timer starts only after you have looked at the thing for about a second. [What has a timer](#in-the-game) is listed above. Ovens, pots, firepits and torches have none.
 - What is inside backpacks and lunchboxes is not counted.
 - Fluids are listed in plans but not counted.
 - Production plans leave out better coils, parallel hatches, batch mode and the extra byproducts of higher tiers. They suggest only the small generators up to HV, because the output of the large ones depends on the rotor or on additives. Fuel for boilers and losses in cables are not included.

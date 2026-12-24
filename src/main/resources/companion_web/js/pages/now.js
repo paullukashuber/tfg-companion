@@ -1,4 +1,4 @@
-import { db, fmt, h, heatColor, icon, live, needRow, onLive, post, slot, toast } from '../data.js';
+import { db, fmt, h, heatColor, icon, live, needRow, onLive, owned, post, slot, toast } from '../data.js';
 import { anvilPanel } from './smithing.js';
 import { verdict } from './crops.js';
 import { itemName } from './storage.js';
@@ -17,8 +17,8 @@ function planLink(g, current) {
 }
 
 export default function (root) {
-  const anvil = h('div'), goal = h('div'), place = h('div'), body = h('div'), watch = h('div');
-  root.append(h('div', { className: 'page' }, h('h1', { className: 'sr' }, 'Now'), anvil, watch, h('div', { className: 'split' }, goal, body), place));
+  const anvil = h('div'), goal = h('div'), place = h('div'), body = h('div'), watch = h('div'), path = h('div');
+  root.append(h('div', { className: 'page' }, h('h1', { className: 'sr' }, 'Now'), anvil, watch, h('div', { className: 'split' }, goal, body), path, place));
 
   const drawAnvil = s => {
     const panel = anvilPanel(s);
@@ -92,6 +92,34 @@ export default function (root) {
     for (const el of watch.querySelectorAll('[data-rot]')) say(el, `rots in ${duration(el.dataset.rot - s.tick)}`);
   };
 
+  // ---- The way to the next age, from the pack's quest book
+  let allSteps = false;
+  const has = t => t.done || t.ids?.reduce((n, id) => n + owned(id), 0) >= t.n;
+  // The book names tags and blocks by their id: "#tfc:small_ore_pieces" reads "small ore pieces".
+  const taskName = t => `${t.n > 1 && !/^\d/.test(t.title) ? `${fmt(t.n)} × ` : ''}${t.title.replace(/#?[a-z0-9_]+:([a-z0-9_/]+)/g, (_, name) => name.replace(/[_/]/g, ' '))}`;
+  const drawPath = s => {
+    const p = s.inWorld ? s.path : null, focused = path.contains(document.activeElement);
+    path.hidden = !p;
+    if (!p) { path.replaceChildren(); return; }
+    const next = p.ages[p.at + 1], ready = p.steps.filter(x => x.ready), later = p.steps.filter(x => !x.ready);
+    const row = step => {
+      const open = step.tasks.filter(t => !t.done), items = open.filter(t => t.ids?.length), tick = open.some(t => t.tick), have = items.length > 0 && items.every(has);
+      const missing = items.filter(t => !has(t)), plan = missing.every(t => t.ids.length === 1 && db.byId.get(t.ids[0])?.some(x => db.byOutput.has(x))) ? missing : [];
+      const what = open.filter(t => !t.tick).map(taskName).join(', ');
+      return h('li', { className: 'watchrow' }, slot(stack(items[0]?.ids.find(id => id.startsWith('tfc:')) ?? items[0]?.ids[0] ?? 'ftbquests:book')), h('span', { className: 'grow' }, h('b', null, step.title),
+        what && what !== step.title ? h('small', null, what) : null, tick ? h('small', null, 'Tick it off in the quest book') : null),
+      have ? h('span', { className: 'num good' }, 'You have it') : plan.length ? h('a', { className: 'btn quiet', 'aria-label': `Plan ${step.title}`, href: `#/crafting?t=${plan.map(t => `${encodeURIComponent(t.ids[0])}*${t.n}`).join(',')}&n=${encodeURIComponent(step.title)}` }, 'Plan') : null);
+    };
+    const shown = allSteps ? ready : ready.slice(0, 6), more = p.steps.length - Math.min(6, ready.length);
+    path.replaceChildren(h('section', { className: 'stack', style: { gap: '20px' } },
+      h('div', null, h('h2', { style: { fontSize: '1.7rem' } }, p.ages[p.at]), h('p', { className: 'muted' }, next ? `${p.steps.length} ${p.steps.length === 1 ? 'step' : 'steps'} left to ${next}, by the pack's quest book` : 'The way in the quest book ends here for now.')),
+      h('ol', { className: 'ages', 'aria-label': 'Ages' }, p.ages.map((a, i) => h('li', { className: i <= p.at ? 'on' : '', 'aria-current': i === p.at ? 'step' : null }, a))),
+      ready.length ? h('div', { className: 'stack' }, h('h3', null, 'You can do these now'), h('ul', { className: 'needs' }, shown.map(row))) : null,
+      allSteps && later.length ? h('div', { className: 'stack' }, h('h3', null, 'After that'), h('ul', { className: 'needs' }, later.map(row))) : null,
+      more > 0 ? h('div', null, h('button', { className: 'btn', onclick: () => { allSteps = !allSteps; drawPath(live.state); } }, allSteps ? 'Show fewer' : `Show ${more} more`)) : null));
+    if (focused) path.querySelector('button')?.focus();
+  };
+
   const drawAround = s => {
     if (!s.inWorld) {
       place.replaceChildren(h('section', { className: 'stack' }, h('h2', null, live.connected ? 'You are in the menu' : 'The game is not running'), h('p', { className: 'lead' }, 'Recipes, structures and calculators still work. Your position, items and anvil appear once you are in a world.')));
@@ -123,6 +151,7 @@ export default function (root) {
     [drawAnvil, s => [s.anvil, s.earnGuide]],
     [drawGoal, s => [s.goals, s.inWorld]],
     [drawWatch, s => [s.inWorld, s.dim, s.timers, s.inWorld && rotting(s)]],
+    [drawPath, s => [s.inWorld, s.path, s.path?.steps.map(x => x.tasks.map(has))]],
     [drawAround, s => [live.connected, s.inWorld, tenth(s.temperature), tenth(s.avgTemperature), s.hydration, Math.round(s.rainfall), s.food, s.thirst, s.nutrition, s.held && [s.held.id, Math.round(s.held.temperature)], mealFor(s)]],
   ].map(([draw, shows]) => ({ draw, shows, last: null }));
   const update = s => { for (const p of parts) { const key = JSON.stringify(p.shows(s)); if (key !== p.last) { p.last = key; p.draw(s); } } clock(s); };

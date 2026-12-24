@@ -42,7 +42,8 @@ repositories {
 dependencies {
     // Compile against the jars the pack really ships, so API drift shows up at build time.
     // TFC itself is bundled in the TerraFirmaGreg-Core jar.
-    ['TerraFirmaGreg-Core-Modern-*.jar', 'gtceu-*.jar', 'ldlib-forge-*.jar', 'emi-1*.jar', 'Patchouli-*.jar', 'Firmalife-*.jar'].each { pat ->
+    ['TerraFirmaGreg-Core-Modern-*.jar', 'gtceu-*.jar', 'ldlib-forge-*.jar', 'emi-1*.jar', 'Patchouli-*.jar', 'Firmalife-*.jar',
+     'ftb-quests-forge-*.jar', 'ftb-library-forge-*.jar'].each { pat ->
         def m = fileTree("$packDir/mods") { include pat }
         if (m.isEmpty()) throw new GradleException("No $pat in $packDir/mods")
         modCompileOnly "pack:${m.singleFile.name - '.jar'}:local"

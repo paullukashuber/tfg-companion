@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- **The way to the next age.** The Now page shows which age you are in, how many steps are left to the next one, what you can do right now and what comes after. It follows the pack's own quest book. A step that asks for exact items has a Plan button.
+
 ## 0.5.0
 
 - **Production page.** Say how many of an item you want per second, minute or hour. It shows the machines to build at your tier and how busy each one is, the power they draw, the generators and fuel that cover it, and what to bring in or take away. Swap any recipe, or make an ingredient in the line too.

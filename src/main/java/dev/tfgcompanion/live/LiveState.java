@@ -18,6 +18,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
@@ -28,8 +29,10 @@ import java.util.Map;
 public final class LiveState {
     private static volatile String json = "{\"inWorld\":false}";
     private static volatile @Nullable JsonObject goal;
+    private static final boolean QUESTS = ModList.get().isLoaded("ftbquests");
+    private static @Nullable JsonObject path;
     private static int ticks;
-    private static boolean failed;
+    private static boolean failed, pathFailed;
 
     public static String json() { return json; }
     /** What the HUD lists, see {@link Goals#view}. Null if nothing is pinned. */
@@ -38,6 +41,7 @@ public final class LiveState {
     public static void clear() {
         json = "{\"inWorld\":false}";
         goal = null;
+        path = null;
     }
 
     public static void tick(Minecraft mc) {
@@ -52,6 +56,15 @@ public final class LiveState {
         // Not before the server has sent its calendar.
         if (ticks > 40 && ticks % 10 == 5) TimerWatch.tick(mc, 10);
         if (ticks % 200 == 0) WorldStore.save();
+        if (QUESTS && ticks % 100 == 60) {
+            try {
+                path = QuestBook.read();
+            } catch (RuntimeException | LinkageError e) {
+                if (!pathFailed) TfgCompanion.LOG.error("Could not read the quest book", e);
+                pathFailed = true;
+                path = null;
+            }
+        }
         if (ticks % 10 != 0) return;
         try {
             json = build(mc).toString();
@@ -144,6 +157,7 @@ public final class LiveState {
         final JsonObject goals = Goals.view(WorldStore.goals(), stock);
         goal = goals.has("items") ? goals : null;
         o.add("goals", goals);
+        if (path != null) o.add("path", path);
         o.addProperty("earnGuide", CompanionConfig.EARN_ANVIL_GUIDE.get());
         o.addProperty("forged", WorldStore.forgedCount());
         o.add("export", ExportManager.status());

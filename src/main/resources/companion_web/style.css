@@ -140,6 +140,9 @@ dialog header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; 
 .growing { display: flex; flex-wrap: wrap; gap: 14px 6px; } .growing a, .growing > span { width: 88px; display: grid; justify-items: center; align-content: start; gap: 7px; text-align: center; font-size: .92rem; line-height: 1.2; }
 .chests { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 510px), 1fr)); gap: 36px 28px; align-items: start; } .chest { display: grid; gap: 12px; } .chest .slots { display: grid; grid-template-columns: repeat(auto-fill, 48px); gap: 4px; background: var(--bench); padding: 12px; border-radius: 10px; min-height: 72px; } .chest .cap { min-height: 1.45em; color: var(--muted); }
 
+/* Ages */
+.ages { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; } .ages li { flex: 1 1 120px; padding-top: 8px; border-top: 4px solid var(--slot); color: var(--muted); font-size: .95rem; line-height: 1.25; } .ages li.on { border-color: var(--patina); } .ages li[aria-current] { color: var(--text); font-weight: 600; }
+
 /* Timers and food */
 .watch { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 40px 56px; align-items: start; } .watchlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .watchrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; } .watchrow b, .watchrow small { display: block; line-height: 1.25; } .watchrow .grow { flex: 1 1 150px; } .watchrow small { color: var(--muted); font-size: .9rem; } .watchrow .meter { flex: 1 0 100%; }
