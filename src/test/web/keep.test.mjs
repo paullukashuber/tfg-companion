@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { duration, foodList, isRotten, isUrgent, mealFor, remaining, timerList, undated } from '../../../src/main/resources/companion_web/js/keep.js';
+import { duration, foodList, isRotten, isUrgent, mealFor, minutes, remaining, timeAt, timerList, timeSpan, timeTicks, undated } from '../../../src/main/resources/companion_web/js/keep.js';
 
 const food = (id, rot, nut = [0, 0, 0, 0, 0], hunger = 4) => ({ id, n: 1, rot, nut, hunger });
 test('time reads as game time and play time', () => {
@@ -37,4 +37,14 @@ test('timers', () => {
   assert.equal(remaining(timers.c, 0), 'Ready');
   assert.equal(remaining(timers.b, 600), 'Any time now');
   assert.equal(remaining({ ...timers.b, end: 24000 }, 0), 'about 1 day (20 min)');
+});
+test('the timeline holds the longest wait and its labels stay apart', () => {
+  assert.deepEqual([timeSpan(3), timeSpan(15), timeSpan(126), timeSpan(1e6)], [15, 15, 180, 1e6]);
+  assert.equal(minutes(-1200), 0);
+  for (const span of [15, 30, 60, 240, 1440, 92160]) {
+    const ticks = timeTicks(span);
+    assert.deepEqual([ticks[0], ticks.at(-1)[0]], [[0, 'Now'], span]);
+    ticks.slice(1).forEach(([m], i) => assert.ok(timeAt(m, span) - timeAt(ticks[i][0], span) > .1, `${m} of ${span}`));
+  }
+  assert.ok(timeAt(500, 240) === 1);
 });

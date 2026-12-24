@@ -57,8 +57,8 @@ export default function (root, args) {
     title.replaceChildren(h('a', { href: '#/ores' }, 'All ores'), h('div', { className: 'item' }, slot(everywhere?.stack ?? -1, undefined, 64), h('div', null, h('h1', null, ore), givesOf(ore) ? h('p', { className: 'muted' }, `Gives ${givesOf(ore)}`) : null)));
     const best = found?.veins[0], easy = best && !best.vein.signsAt.ground && found.veins.find(x => x.vein.signsAt.ground);
     out.replaceChildren(h('div', { className: 'stack', style: { gap: '32px' } },
-      best ? h('div', { className: 'stack' }, h('p', { className: 'lead', style: { color: 'inherit', fontSize: '1.15rem' } }, `Most of it: ${spot(best.vein)}`),
-        easy ? h('p', { className: 'lead', style: { color: 'inherit', fontSize: '1.15rem' } }, `Easier to spot from above: ${spot(easy.vein)}`) : null) : h('p', { className: 'empty' }, everywhere ? `No vein in the ${world} with ${ore} fits${rock || here ? ' these filters' : ''}.` : 'No vein in this pack holds that ore.'),
+      best ? h('section', { className: 'answer' }, h('h2', null, 'Where to look'), h('p', null, `Most of it: ${spot(best.vein)}`),
+        easy ? h('p', null, `Easier to spot from above: ${spot(easy.vein)}`) : null) : h('p', { className: 'empty' }, everywhere ? `No vein in the ${world} with ${ore} fits${rock || here ? ' these filters' : ''}.` : 'No vein in this pack holds that ore.'),
       best ? table(found.veins.map(x => x.vein), ore) : null,
       elsewhere.length ? h('div', { className: 'row' }, h('span', { className: 'muted' }, 'Also found in'), elsewhere.map(w => h('button', { className: 'btn', onclick: () => { world = w; store.set('oreWorld', w); rock = ''; drawTools(); draw(); } }, w))) : null));
   }

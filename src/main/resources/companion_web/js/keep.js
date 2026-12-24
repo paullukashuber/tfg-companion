@@ -47,6 +47,19 @@ export const timerList = state => Object.entries(state.timers || {}).map(([key, 
 
 export const remaining = (timer, tick) => (timer.ready ? timer.about ? `Should be ${timer.kind === 'crop' ? 'ripe' : 'ready'}` : 'Ready' : timer.end <= tick ? 'Any time now' : `${timer.about ? 'about ' : ''}${duration(timer.end - tick)}`);
 
+// ---- The timeline. Minutes of play, on a square root scale so that the next few minutes get the most room.
+const STOPS = [5, 15, 30, 60, 120, 180, 240, 360, 480, 720, 1440, 2880, 5760, 11520, 23040, 46080, 92160];
+export const minutes = ticks => Math.max(0, ticks) / 1200;
+/** The first round time that holds everything, so the scale does not move with every second. */
+export const timeSpan = longest => STOPS.find(m => m >= 15 && m >= longest) ?? longest;
+export const timeAt = (m, span) => Math.min(1, Math.sqrt(m / span));
+/** Labels for the scale: [minutes, text], leaving out those that would touch the next one. */
+export function timeTicks(span) {
+  const text = m => (m < 60 ? `${m} min` : m < 1440 ? `${m / 60} h` : `${m / 1440} d`), ticks = [];
+  for (const m of STOPS.filter(m => m <= span).reverse()) if (timeAt(m, span) > .1 && (!ticks.length || timeAt(ticks[0][0], span) - timeAt(m, span) > .13)) ticks.unshift([m, text(m)]);
+  return [[0, 'Now'], ...ticks];
+}
+
 export const placeText = (p, dim) => `${p.x}, ${p.y}, ${p.z}${p.dim === dim ? '' : ` in ${p.dim.split(':').pop().replace(/_/g, ' ')}`}`;
 const TRAITS = { preserved: 'in a sealed vessel', cellared: 'in a cellar', shelved: 'on a shelf', hung: 'hanging', burnt_to_a_crisp: 'burnt' };
 export const traitText = traits => (traits || []).map(t => TRAITS[t] || t.replace(/_/g, ' ').replace(/ \d+$/, '')).join(', ');

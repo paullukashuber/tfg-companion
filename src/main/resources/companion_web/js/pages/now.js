@@ -2,9 +2,9 @@ import { db, fmt, h, heatColor, icon, live, needRow, onLive, owned, post, slot, 
 import { anvilPanel } from './smithing.js';
 import { verdict } from './crops.js';
 import { itemName } from './storage.js';
-import { foodList, duration, isRotten, isUrgent, KINDS, mealFor, placeText, remaining, timerList } from '../keep.js';
+import { foodList, duration, isRotten, isUrgent, KINDS, mealFor, minutes, placeText, remaining, timeAt, timerList, timeSpan, timeTicks } from '../keep.js';
 
-const FOOD = [['grain', 'Grain'], ['fruit', 'Fruit'], ['vegetables', 'Vegetables'], ['protein', 'Protein'], ['dairy', 'Dairy']];
+const FOOD = [['grain', 'Grain'], ['fruit', 'Fruit'], ['vegetables', 'Veg'], ['protein', 'Protein'], ['dairy', 'Dairy']];
 
 /** The crafting page for a goal, or for all of them at once so that they share batches. */
 function planLink(g, current) {
@@ -17,8 +17,9 @@ function planLink(g, current) {
 }
 
 export default function (root) {
-  const anvil = h('div'), goal = h('div'), place = h('div'), body = h('div'), watch = h('div'), path = h('div');
-  root.append(h('div', { className: 'page' }, h('h1', { className: 'sr' }, 'Now'), anvil, watch, h('div', { className: 'split' }, goal, body), path, place));
+  const anvil = h('div'), goal = h('div'), place = h('div'), body = h('div'), watch = h('div', { className: 'watch' }), path = h('div');
+  const title = h('h1', { className: 'sr' }, 'Now');
+  root.append(h('div', { className: 'page' }, anvil, title, watch, h('div', { className: 'split' }, goal, body), path, place));
 
   const drawAnvil = s => {
     const panel = anvilPanel(s);
@@ -49,7 +50,8 @@ export default function (root) {
   };
 
   // ---- What is finished, what is still running and what is about to rot
-  let showAll = false;
+  const CARDS = 6, LANES = 8;
+  let allCards = false, allLanes = false, span = 15;
   const stack = id => db.byId.get(id)?.[0] ?? -1;
   const rotting = s => {
     const places = new Map();
@@ -65,22 +67,30 @@ export default function (root) {
   };
   const drawWatch = s => {
     const focused = watch.contains(document.activeElement) ? document.activeElement.dataset.watch : undefined;
-    const timers = s.inWorld ? timerList(s) : [], ready = timers.filter(t => t.ready), running = timers.filter(t => !t.ready), food = s.inWorld ? rotting(s) : [];
+    const timers = s.inWorld ? timerList(s) : [], ready = timers.filter(t => t.ready), running = timers.filter(t => !t.ready), food = s.inWorld ? rotting(s) : [], rotten = food.filter(f => f.rotten);
     const label = t => (t.name ? `${t.count > 1 ? `${t.count} ` : ''}${t.name}` : KINDS[t.kind]), where = t => `${t.name ? `${KINDS[t.kind]} at ` : ''}${placeText(t, s.dim)}`;
-    const line = (item, name, note, right, extra) => h('li', { className: 'watchrow' }, slot(stack(item)), h('span', { className: 'grow' }, h('b', null, name), h('small', null, note)), right, extra);
-    const total = ready.length + food.length;
-    watch.hidden = !total && !running.length;
-    watch.replaceChildren(watch.hidden ? '' : h('div', { className: 'watch' },
-      total ? h('section', { className: 'stack' }, h('h2', null, 'Needs attention'), h('ul', { className: 'watchlist' },
-        ready.map(t => line(t.item, label(t), where(t), h('div', { className: 'done' }, h('span', { className: 'good' }, remaining(t, s.tick)),
-          h('button', { className: 'btn quiet', 'data-watch': t.key, 'aria-label': `Dismiss ${label(t)}`, onclick: () => post('api/timers', { dismiss: t.key }) }, 'Dismiss')))),
-        food.slice(0, 6).map(f => line(f.id, f.rotten ? f.kinds > 1 ? `${fmt(f.n)} rotten items` : `${fmt(f.n)} rotten ${itemName(f.id)}` : `${fmt(f.n)} ${itemName(f.id)}`, f.where,
-          f.rotten ? h('span', { className: 'num bad' }, 'Rotten') : h('span', { className: 'num', 'data-rot': f.rot })))),
-        food.length > 6 ? h('p', null, h('a', { href: '#/storage/food' }, `All food, ${food.length - 6} more to look at`)) : food.length ? h('p', null, h('a', { href: '#/storage/food' }, 'All food')) : null) : null,
-      running.length ? h('section', { className: 'stack' }, h('h2', null, 'In progress'), h('ul', { className: 'watchlist' },
-        running.slice(0, showAll ? undefined : 8).map(t => line(t.item, label(t), where(t), h('span', { className: 'num', 'data-end': t.key }),
-          t.about ? null : h('div', { className: 'meter good' }, h('i', { 'data-bar': t.key }))))),
-        running.length > 8 ? h('div', null, h('button', { className: 'btn', 'data-watch': 'more', onclick: () => { showAll = !showAll; drawWatch(live.state); clock(live.state); } }, showAll ? 'Show fewer' : `Show ${running.length - 8} more`)) : null) : null));
+    const cards = [
+      ...ready.map(t => h('li', null, icon(stack(t.item), 64), h('span', { className: 'grow' }, h('b', null, label(t)), h('small', null, t.about ? `${remaining(t, s.tick)}. ${where(t)}` : where(t))),
+        h('button', { className: 'btn', 'data-watch': t.key, 'aria-label': `Dismiss ${label(t)}`, onclick: () => post('api/timers', { dismiss: t.key }) }, 'Dismiss'))),
+      ...rotten.map(f => h('li', { className: 'rotten' }, icon(stack(f.id), 64), h('span', { className: 'grow' }, h('b', null, f.kinds > 1 ? `${fmt(f.n)} rotten items` : `${fmt(f.n)} rotten ${itemName(f.id)}`), h('small', null, f.where)))),
+    ];
+    const lanes = [
+      ...running.map(t => ({ end: t.end, item: t.item, name: label(t), where: where(t), props: { 'data-end': t.key } })),
+      ...food.filter(f => !f.rotten).map(f => ({ end: f.rot, rots: true, item: f.id, name: `${fmt(f.n)} ${itemName(f.id)}`, where: f.where, props: { 'data-rot': f.rot } })),
+    ].sort((a, b) => a.end - b.end);
+    const shown = allLanes ? lanes : lanes.slice(0, LANES);
+    span = timeSpan(minutes(Math.max(0, ...shown.map(l => l.end)) - s.tick));
+    const more = (key, open, n, flip) => (n > 0 ? h('div', null, h('button', { className: 'btn', 'data-watch': key, onclick: () => { flip(); drawWatch(live.state); clock(live.state); } }, open ? 'Show fewer' : `Show ${n} more`)) : null);
+    watch.hidden = !cards.length && !lanes.length;
+    title.className = watch.hidden || !cards.length ? 'sr' : '';
+    title.textContent = ready.length ? `${ready.length} ${ready.length === 1 ? 'thing is' : 'things are'} ready` : rotten.length ? 'Some food is rotten' : 'Now';
+    watch.replaceChildren(...[
+      cards.length ? h('section', { className: 'stack' }, h('ul', { className: 'cards' }, allCards ? cards : cards.slice(0, CARDS)), more('cards', allCards, cards.length - CARDS, () => { allCards = !allCards; })) : null,
+      lanes.length ? h('section', { className: 'stack' }, h('h2', null, 'Coming up'), h('div', { className: 'time' },
+        h('div', { className: 'axis', 'aria-hidden': 'true' }, timeTicks(span).map(([m, text]) => h('span', { style: { left: `${timeAt(m, span) * 100}%` } }, text))),
+        h('ul', null, shown.map(l => h('li', { className: `lane${l.rots ? ' rots' : ''}`, 'data-at': l.end }, h('i'), h('div', { className: 'at' }, slot(stack(l.item)), h('span', null, h('b', null, l.name), h('small', null, h('span', l.props), `, ${l.where}`))))))),
+        h('div', { className: 'row' }, more('lanes', allLanes, lanes.length - LANES, () => { allLanes = !allLanes; }), food.length ? h('a', { href: '#/storage/food' }, 'All food') : null)) : null,
+    ].filter(Boolean));
     if (focused) [...watch.querySelectorAll('[data-watch]')].find(b => b.dataset.watch === focused)?.focus();
   };
   /** Counting down changes only the text, so buttons stay where they are. */
@@ -88,7 +98,7 @@ export default function (root) {
   const clock = s => {
     if (watch.hidden) return;
     for (const el of watch.querySelectorAll('[data-end]')) { const t = s.timers?.[el.dataset.end]; if (t) say(el, remaining(t, s.tick)); }
-    for (const el of watch.querySelectorAll('[data-bar]')) { const t = s.timers?.[el.dataset.bar]; if (t) el.style.width = `${Math.max(0, Math.min(1, (s.tick - t.start) / Math.max(1, t.end - t.start))) * 100}%`; }
+    for (const el of watch.querySelectorAll('[data-at]')) { const x = timeAt(minutes(el.dataset.at - s.tick), span); el.style.setProperty('--x', `${x * 100}%`); el.classList.toggle('flip', x > .5); }
     for (const el of watch.querySelectorAll('[data-rot]')) say(el, `rots in ${duration(el.dataset.rot - s.tick)}`);
   };
 
@@ -131,11 +141,11 @@ export default function (root) {
       h('div', { className: 'head' }, h('div', null, h('h2', null, 'Grows where you stand'), h('p', { className: 'muted' }, `${fmt(Math.round(s.temperature * 10) / 10)} °C now, ${fmt(Math.round(s.avgTemperature * 10) / 10)} °C on average, soil hydration ${s.hydration} %, rainfall ${fmt(Math.round(s.rainfall))} mm`)), h('a', { href: '#/crops' }, 'Compare all crops')),
       grows.length ? h('div', { className: 'growing' }, grows.map(c => h('span', null, slot(c.icon), c.name))) : h('p', { className: 'muted' }, 'No crop would grow here right now.')));
 
-    const meter = (name, value, text) => h('div', { className: 'stack', style: { gap: '6px' } }, h('div', { className: 'row' }, h('span', { className: 'grow' }, name), h('span', { className: value < .25 ? 'bad' : 'muted' }, text)), h('div', { className: `meter ${value < .25 ? 'low' : ''}` }, h('i', { style: { width: `${Math.min(1, value) * 100}%` } })));
-    body.replaceChildren(h('section', { className: 'stack', style: { gap: '20px' } }, h('h2', null, 'Your body'),
-      h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '18px 28px' } },
-        meter('Food', s.food / 20, `${s.food} / 20`), s.thirst !== undefined ? meter('Water', s.thirst / 100, `${Math.round(s.thirst)} %`) : null,
-        s.nutrition ? FOOD.filter(([k]) => s.nutrition[k] !== undefined).map(([k, name]) => meter(name, s.nutrition[k], `${Math.round(s.nutrition[k] * 100)} %`)) : null),
+    const bar = (name, value, text) => h('li', { className: value < .25 ? 'low' : '' }, h('span', { className: 'fill', 'aria-hidden': 'true' }, h('i', { style: { height: `${Math.min(1, value) * 100}%` } })), h('b', null, text), h('small', null, name));
+    const low = mealFor(s);
+    body.replaceChildren(h('section', { className: 'stack', style: { gap: '20px' } }, h('h2', null, low?.value < .25 ? `Short on ${low.nutrient.toLowerCase()}` : 'Your body'),
+      h('ul', { className: 'vitals' }, bar('Food', s.food / 20, `${s.food}/20`), s.thirst !== undefined ? bar('Water', s.thirst / 100, `${Math.round(s.thirst)} %`) : null,
+        s.nutrition ? FOOD.filter(([k]) => s.nutrition[k] !== undefined).map(([k, name]) => bar(name, s.nutrition[k], `${Math.round(s.nutrition[k] * 100)} %`)) : null),
       mealLine(s),
       s.held?.temperature > 1 ? h('p', { className: 'item' }, icon(db.byId.get(s.held.id)?.[0] ?? -1), h('span', null, `Holding ${itemName(s.held.id)} at `, h('span', { className: 'swatch', style: { background: heatColor(s.held.temperature), margin: '0 6px 0 2px' } }), `${fmt(Math.round(s.held.temperature))} °C`)) : null));
   };

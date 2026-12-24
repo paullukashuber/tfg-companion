@@ -39,7 +39,7 @@ Only you need the mod. Servers and the people you play with do not.
 
 ## The website
 
-![The Now page with finished and running devices, a goal and the player's nutrients](docs/now.webp)
+![The Now page with two things ready to collect and a timeline of what finishes or rots next](docs/now.webp)
 
 | Page | What it does |
 | --- | --- |
@@ -64,6 +64,8 @@ Everything is read from your installed pack, so it matches your version. The key
 ![The Ores page listing the veins that contain cassiterite](docs/ores.webp)
 
 </details>
+
+The website has a light and a dark mode. Switch between them at the top right.
 
 The website pictures show sample data.
 

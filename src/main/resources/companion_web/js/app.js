@@ -1,5 +1,5 @@
 import { byOre, findOres, readVeins } from './veins.js';
-import { connect, db, fmt, h, icon, idOf, itemSearch, live, loadData, onLive } from './data.js';
+import { connect, db, fmt, h, icon, idOf, itemSearch, live, loadData, onLive, store } from './data.js';
 
 const PAGES = [
   ['now', 'Now', 'minecraft:clock'], ['structures', 'Structures', 'gtceu:electric_blast_furnace'], ['crafting', 'Crafting', 'tfc:wood/planks/oak_workbench'], ['smithing', 'Smithing', 'tfc:metal/anvil/steel'],
@@ -33,6 +33,15 @@ addEventListener('keydown', e => {
   if (e.key === '/') { e.preventDefault(); find.querySelector('input').focus(); }
   else if (/^\d$/.test(e.key) && PAGES[(+e.key + 9) % 10]) location.hash = '#/' + PAGES[(+e.key + 9) % 10][0];
 });
+
+const themeButton = document.getElementById('theme'), root = document.documentElement;
+function drawTheme() {
+  const other = root.dataset.theme === 'light' ? 'dark' : 'light';
+  themeButton.textContent = `${other === 'light' ? 'Light' : 'Dark'} mode`;
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--ground');
+  themeButton.onclick = () => { root.dataset.theme = other; store.set('theme', other); drawTheme(); };
+}
+drawTheme();
 
 let cleanup = null, token = 0, current = null;
 

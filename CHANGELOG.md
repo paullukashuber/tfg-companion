@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.2
+
+- **New look for the website.** The Now page opens with what is ready to collect. Below it, everything still running and all food about to rot sits on one timeline, so you see what comes next.
+- **Light and dark mode.** Switch at the top right. The browser remembers your choice, and dark stays the default.
+- All ten pages of the menu now fit at laptop height. Before, Production was cut off.
+- Green now always means ready, collected or fitting. It no longer marks links, buttons and unfinished progress as well.
+- Fixed the target line on the anvil view, which covered its own label.
+
 ## 0.6.1
 
 - **Settings screen.** All settings can now be changed in the game: Mods, TFG Companion, Config.

@@ -16,7 +16,7 @@ export default function (root) {
   let query = '';
   const draw = () => {
     const s = live.state, t = s.inWorld ? s.temperature : undefined, w = s.inWorld ? s.hydration : undefined;
-    place.textContent = s.inWorld ? `The white line is where you stand: ${fmt(Math.round(t * 10) / 10)} °C now (${fmt(Math.round(s.avgTemperature * 10) / 10)} °C on average), soil hydration ${w} %, rainfall ${fmt(Math.round(s.rainfall))} mm.` : 'Join a world to compare these with the place you are standing.';
+    place.textContent = s.inWorld ? `The upright line is where you stand: ${fmt(Math.round(t * 10) / 10)} °C now (${fmt(Math.round(s.avgTemperature * 10) / 10)} °C on average), soil hydration ${w} %, rainfall ${fmt(Math.round(s.rainfall))} mm.` : 'Join a world to compare these with the place you are standing.';
     const all = db.tfc.crops.filter(c => c.name.toLowerCase().includes(query)).map(c => ({ c, p: s.inWorld ? verdict(c, t, w) : [] })).sort((a, b) => a.p.length - b.p.length || a.c.name.localeCompare(b.c.name));
     const table = (title, rows) => (rows.length ? h('section', { className: 'stack' }, title ? h('h2', null, title) : null, h('div', { className: 'rows crops' }, h('div', { className: 'cols' }, ['Crop', 'Temperature, −20 to 45 °C', 'Hydration, 0 to 100 %', 'Uses'].map(x => h('span', null, x))),
       rows.map(({ c, p }) => h('div', null, h('div', { className: 'item' }, slot(c.icon), h('span', null, c.name, p.length ? h('small', { className: 'bad' }, p.join(', ')) : null)),

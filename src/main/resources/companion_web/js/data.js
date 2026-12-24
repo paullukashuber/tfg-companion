@@ -112,11 +112,11 @@ const short = n => (n >= 1e6 ? `${Math.floor(n / 1e5) / 10}M` : n >= 1e4 ? `${Ma
 
 /** One thing you need, with how much of it you have. */
 export const needRow = (stack, name, have, count, text = fmt) => h('li', { className: 'need' }, slot(stack), h('span', { className: 'name' }, name), h('span', { className: `num${have >= count ? ' good' : ''}` }, live.state.inWorld ? `${fmt(Math.min(have, count))} / ${text(count)}` : text(count)),
-  h('div', { className: 'meter good' }, h('i', { style: { width: `${Math.min(1, have / count) * 100}%` } })));
+  h('div', { className: `meter${have >= count ? ' good' : ''}` }, h('i', { style: { width: `${Math.min(1, have / count) * 100}%` } })));
 
 /** TFC's heat colours, from faint red to brilliant white. Below 480 °C metal does not glow. */
 const HEAT = [[1500, '#ffffff'], [1400, '#fff0c2'], [1300, '#fbd977'], [1100, '#f7b144'], [930, '#f08636'], [730, '#df5631'], [580, '#bd4030'], [480, '#93352e']];
-export const heatColor = t => HEAT.find(([from]) => t >= from)?.[1] ?? '#6f827d';
+export const heatColor = t => HEAT.find(([from]) => t >= from)?.[1] ?? '#85857d';
 
 /** A band on a scale, optionally with a line for where the player is. */
 export function scale({ min, max, from, to, at, ok, label }) {
