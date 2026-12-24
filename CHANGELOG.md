@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- **Settings screen.** All settings can now be changed in the game: Mods, TFG Companion, Config.
+
 ## 0.6.0
 
 - **The way to the next age.** The Now page shows which age you are in, how many steps are left to the next one, what you can do right now and what comes after. It follows the pack's own quest book. A step that asks for exact items has a Plan button.

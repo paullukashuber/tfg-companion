@@ -80,7 +80,7 @@ The website pictures show sample data.
 
 In the controls menu under "TFG Companion" you can change the **J** key and set one for "Show next goal".
 
-The settings are in `config/tfgcompanion-client.toml` in the instance folder:
+To change the settings, open **Mods** in the game menu, pick TFG Companion and press **Config**. They are stored in `config/tfgcompanion-client.toml` in the instance folder. `enabled`, `port` and `allowLan` work after a game restart.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -97,7 +97,7 @@ The settings are in `config/tfgcompanion-client.toml` in the instance folder:
 
 ### On a phone or tablet
 
-Set `allowLan = true`, restart the game and open `http://<IP address of your PC>:25580/` on the other device. Everyone in the same network can then see your live game data, including your position. They can also change your goals, dismiss timers, show a structure outline and start an export. Turn it on only in a network you trust.
+Turn on "Allow other devices in my network" (`allowLan`) in the settings, restart the game and open `http://<IP address of your PC>:25580/` on the other device. Everyone in the same network can then see your live game data, including your position. They can also change your goals, dismiss timers, show a structure outline and start an export. Turn it on only in a network you trust.
 
 ## Servers
 
