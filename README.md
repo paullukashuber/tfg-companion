@@ -113,7 +113,7 @@ The companion sends nothing to the internet. The website is reachable only from 
 ## Known limits
 
 - Times for crops and saplings are estimates. Crops also need the right temperature and water.
-- The way to the next age follows the pack's quest book, so it knows only what the book has ticked off. It lists some alternatives the book gives, such as panning for copper, until you have finished the step they lead to. The book's path ends at IV.
+- The way to the next age follows the pack's quest book, so it knows only what the book has ticked off. It lists some alternatives the book gives, such as panning for copper, until you have finished the step they lead to. Where you skipped a quest that the book still wants, the step names it. The book's path ends at IV.
 - A timer starts only after you have looked at the thing for about a second. [What has a timer](#in-the-game) is listed above. Ovens, pots, firepits and torches have none.
 - What is inside backpacks and lunchboxes is not counted.
 - Fluids are listed in plans but not counted.

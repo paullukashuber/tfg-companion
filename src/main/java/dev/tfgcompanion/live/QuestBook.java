@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.ftb.mods.ftbquests.client.ClientQuestFile;
 import dev.ftb.mods.ftbquests.quest.Quest;
+import dev.ftb.mods.ftbquests.quest.QuestObject;
 import dev.ftb.mods.ftbquests.quest.QuestObjectBase;
 import dev.ftb.mods.ftbquests.quest.TeamData;
 import dev.ftb.mods.ftbquests.quest.task.CheckmarkTask;
@@ -28,7 +29,7 @@ final class QuestBook {
     private static final Map<Long, AgePath.Quest> book = new HashMap<>();
     private static final Map<Long, JsonArray> items = new HashMap<>();
 
-    /** { ages: [name], at, steps: [{ title, ready, tasks: [{ title, ids, n, done, tick }] }] }, or null without a book. */
+    /** { ages: [name], at, steps: [{ title, ready, waits?, tasks: [{ title, ids, n, done, tick }] }] }, or null without a book. */
     static @Nullable JsonObject read() {
         if (!ClientQuestFile.exists() || ClientQuestFile.INSTANCE.selfTeamData == null) return null;
         final TeamData team = ClientQuestFile.INSTANCE.selfTeamData;
@@ -55,7 +56,10 @@ final class QuestBook {
             if (!quest.isVisible(team)) continue;
             final JsonObject step = new JsonObject();
             step.addProperty("title", plain(quest));
-            step.addProperty("ready", team.canStartTasks(quest) || book.get(id).needs().stream().noneMatch(remaining::contains));
+            final boolean open = team.canStartTasks(quest), ready = open || book.get(id).needs().stream().noneMatch(remaining::contains);
+            step.addProperty("ready", ready);
+            final Quest blocker = ready && !open ? blocker(quest, team, new HashSet<>()) : null;
+            if (blocker != null) step.addProperty("waits", plain(blocker));
             final JsonArray tasks = new JsonArray();
             for (Task task : quest.getTasksAsList()) tasks.add(task(quest, task, team));
             step.add("tasks", tasks);
@@ -65,6 +69,16 @@ final class QuestBook {
         o.addProperty("at", AgePath.current(ages, done));
         o.add("steps", steps);
         return o;
+    }
+
+    /** A quest that was skipped, on an earlier way or as optional, but that the book wants before it opens this one. */
+    private static @Nullable Quest blocker(Quest quest, TeamData team, Set<Long> seen) {
+        for (QuestObject need : quest.streamDependencies().toList()) {
+            if (!(need instanceof Quest q) || team.isCompleted(q) || !seen.add(q.id)) continue;
+            final Quest first = team.canStartTasks(q) ? q : blocker(q, team, seen);
+            if (first != null && first.isVisible(team)) return first;
+        }
+        return null;
     }
 
     private static JsonObject task(Quest quest, Task task, TeamData team) {

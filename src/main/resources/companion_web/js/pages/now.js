@@ -103,11 +103,11 @@ export default function (root) {
     if (!p) { path.replaceChildren(); return; }
     const next = p.ages[p.at + 1], ready = p.steps.filter(x => x.ready), later = p.steps.filter(x => !x.ready);
     const row = step => {
-      const open = step.tasks.filter(t => !t.done), items = open.filter(t => t.ids?.length), tick = open.some(t => t.tick), have = items.length > 0 && items.every(has);
+      const open = step.tasks.filter(t => !t.done), items = open.filter(t => t.ids?.length), tick = open.some(t => t.tick), have = open.length > 0 && open.every(t => t.ids?.length && has(t));
       const missing = items.filter(t => !has(t)), plan = missing.every(t => t.ids.length === 1 && db.byId.get(t.ids[0])?.some(x => db.byOutput.has(x))) ? missing : [];
       const what = open.filter(t => !t.tick).map(taskName).join(', ');
       return h('li', { className: 'watchrow' }, slot(stack(items[0]?.ids.find(id => id.startsWith('tfc:')) ?? items[0]?.ids[0] ?? 'ftbquests:book')), h('span', { className: 'grow' }, h('b', null, step.title),
-        what && what !== step.title ? h('small', null, what) : null, tick ? h('small', null, 'Tick it off in the quest book') : null),
+        what && what !== step.title ? h('small', null, what) : null, step.waits ? h('small', null, `The quest book wants ${step.waits} first`) : tick ? h('small', null, 'Tick it off in the quest book') : null),
       have ? h('span', { className: 'num good' }, 'You have it') : plan.length ? h('a', { className: 'btn quiet', 'aria-label': `Plan ${step.title}`, href: `#/crafting?t=${plan.map(t => `${encodeURIComponent(t.ids[0])}*${t.n}`).join(',')}&n=${encodeURIComponent(step.title)}` }, 'Plan') : null);
     };
     const shown = allSteps ? ready : ready.slice(0, 6), more = p.steps.length - Math.min(6, ready.length);
