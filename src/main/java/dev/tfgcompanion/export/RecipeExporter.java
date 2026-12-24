@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Turns everything EMI knows into compact, chunked JSON. Runs on a worker thread; EMI's baked lists are immutable. */
 final class RecipeExporter {
@@ -35,11 +36,17 @@ final class RecipeExporter {
             "emi:grinding", "gtceu:multiblock_info", "gtceu:programmed_circuit", "gtceu:ore_processing_diagram", "gtceu:ore_vein_diagram",
             "gtceu:bedrock_fluid_diagram", "gtceu:bedrock_ore_diagram");
 
+    /** Stand-ins that show the dimension a recipe needs. Nobody has to hand one in, and the conditions say the same. */
+    private static final Pattern MARKER = Pattern.compile("^(gtceu:\\w+_marker|tfg:marker/\\w+)$");
+    private static final Pattern DIMENSION = Pattern.compile("ResourceKey\\[[^/\\]]*/ (?:\\w+:)?(\\w+)]");
+
     static int export(StackTable table, DataWriter out, RecipeManager manager, JsonObject meta) throws IOException {
         final JsonArray categories = new JsonArray();
         final Map<EmiRecipeCategory, Integer> categoryIds = new HashMap<>();
         final Map<EmiRecipe, Integer> index = new java.util.IdentityHashMap<>();
         final Map<String, Integer> broken = new LinkedHashMap<>();
+        final JsonArray fuels = new JsonArray();
+        final Map<EmiRecipeCategory, Integer> fuelsPerCategory = new LinkedHashMap<>();
         JsonArray chunk = new JsonArray();
         int count = 0, chunks = 0;
 
@@ -47,7 +54,9 @@ final class RecipeExporter {
             final EmiRecipeCategory category = recipe.getCategory();
             if (SKIP.contains(category.getId().toString())) continue;
             try {
-                if (recipe.getOutputs().stream().allMatch(EmiStack::isEmpty)) continue;
+                final GTRecipe generator = generator(recipe, manager);
+                final boolean makesNothing = recipe.getOutputs().stream().allMatch(EmiStack::isEmpty);
+                if (makesNothing && generator == null) continue;
                 final int cat = categoryIds.computeIfAbsent(category, c -> {
                     final JsonObject o = new JsonObject();
                     o.addProperty("id", c.getId().toString());
@@ -58,6 +67,12 @@ final class RecipeExporter {
                     categories.add(o);
                     return categories.size() - 1;
                 });
+                if (generator != null) {
+                    fuels.add(fuel(recipe, generator, cat, table));
+                    fuelsPerCategory.merge(category, 1, Integer::sum);
+                }
+                // Most generators only make power. As recipes they would lead nowhere.
+                if (makesNothing) continue;
                 chunk.add(encode(recipe, cat, table, manager));
                 index.put(recipe, count++);
             } catch (Exception e) {
@@ -71,6 +86,10 @@ final class RecipeExporter {
         }
         out.json("recipes-" + chunks++ + ".json", chunk);
         if (!broken.isEmpty()) TfgCompanion.LOG.warn("Recipes that could not be read, by category: {}", broken);
+        out.json("fuels.json", fuels);
+        final Map<String, Integer> found = new LinkedHashMap<>();
+        fuelsPerCategory.forEach((c, n) -> found.put(c.getId().toString(), n));
+        TfgCompanion.LOG.info("Fuels by category: {}", found);
         meta.add("categories", categories);
         meta.addProperty("recipeChunks", chunks);
         meta.addProperty("recipes", count);
@@ -96,6 +115,30 @@ final class RecipeExporter {
             TfgCompanion.LOG.warn("EMI default recipes unavailable: {}", t.toString());
         }
         return result;
+    }
+
+    /** The recipe behind an EMI entry if it produces power. */
+    private static GTRecipe generator(EmiRecipe recipe, RecipeManager manager) {
+        final ResourceLocation id = realId(recipe);
+        return id != null && manager.byKey(id).orElse(null) instanceof GTRecipe gt && gt.getOutputEUt().getTotalEU() > 0 ? gt : null;
+    }
+
+    /** [category, inputs, outputs, EU/t, ticks, conditions] */
+    private static JsonArray fuel(EmiRecipe recipe, GTRecipe gt, int category, StackTable table) {
+        final JsonArray json = new JsonArray(6);
+        json.add(category);
+        json.add(merge(recipe.getInputs(), table));
+        json.add(merge(recipe.getOutputs(), table));
+        json.add(gt.getOutputEUt().getTotalEU());
+        json.add(gt.duration);
+        json.add(conditions(gt));
+        return json;
+    }
+
+    private static JsonArray conditions(GTRecipe gt) {
+        final JsonArray conditions = new JsonArray();
+        for (RecipeCondition<?> c : gt.conditions) conditions.add(DIMENSION.matcher(c.getTooltips().getString()).replaceAll(m -> m.group(1).replace('_', ' ')));
+        return conditions;
     }
 
     /** [category, id, inputs, outputs, catalysts, extra]; inputs and outputs are flat [ingredient, amount, chance, ...]. */
@@ -125,7 +168,7 @@ final class RecipeExporter {
     private static JsonArray merge(List<? extends EmiIngredient> ingredients, StackTable table) {
         final Map<List<Object>, Long> merged = new LinkedHashMap<>();
         for (EmiIngredient i : ingredients) {
-            if (i.isEmpty()) continue;
+            if (i.isEmpty() || i.getEmiStacks().stream().allMatch(s -> MARKER.matcher(s.getId().toString()).find())) continue;
             final int id = table.ingredient(i);
             if (id != -1) merged.merge(List.of(id, i.getChance()), Math.max(1, i.getAmount()), Long::sum);
         }
@@ -159,8 +202,7 @@ final class RecipeExporter {
             o.addProperty("ticks", gt.duration);
             if (gt.data.contains("ebf_temp")) o.addProperty("coil", gt.data.getInt("ebf_temp"));
             if (gt.data.contains("fusion_tier")) o.addProperty("fusion", gt.data.getInt("fusion_tier"));
-            final JsonArray conditions = new JsonArray();
-            for (RecipeCondition<?> c : gt.conditions) conditions.add(c.getTooltips().getString());
+            final JsonArray conditions = conditions(gt);
             if (!conditions.isEmpty()) o.add("conditions", conditions);
         } else if (recipe instanceof AnvilRecipe anvil) {
             o.addProperty("tier", anvil.getMinTier());

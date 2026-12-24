@@ -1,6 +1,6 @@
 // Loads the export, keeps the live connection, and offers small DOM helpers shared by all pages.
 
-export const db = { ready: false, meta: null, stacks: [], lists: [], recipes: [], categories: [], byOutput: new Map(), defaults: new Map(), byId: new Map(), tfc: null, structures: [], targets: {} };
+export const db = { ready: false, meta: null, stacks: [], lists: [], recipes: [], categories: [], byOutput: new Map(), defaults: new Map(), byId: new Map(), tfc: null, structures: [], targets: {}, fuels: [] };
 export const live = { connected: false, state: { inWorld: false } };
 const listeners = new Set();
 export const onLive = fn => { listeners.add(fn); return () => listeners.delete(fn); };
@@ -17,9 +17,10 @@ export async function loadData() {
   if (!response.ok) return false;
   db.meta = await response.json();
   const chunks = Array.from({ length: db.meta.recipeChunks }, (_, i) => getJson(`recipes-${i}.json`));
-  const [stacks, lists, tfc, structures, targets, ...recipes] = await Promise.all([
-    getJson('stacks.json'), getJson('lists.json'), getJson('tfc.json'), getJson('multiblocks.json'), fetch('api/targets').then(r => r.json()), ...chunks]);
-  Object.assign(db, { stacks, lists, tfc, structures, targets, recipes: recipes.flat(), categories: db.meta.categories, defaults: new Map(db.meta.defaults), byOutput: new Map(), byId: new Map() });
+  const [stacks, lists, tfc, structures, targets, fuels, ...recipes] = await Promise.all([
+    getJson('stacks.json'), getJson('lists.json'), getJson('tfc.json'), getJson('multiblocks.json'), fetch('api/targets').then(r => r.json()),
+    getJson('fuels.json').catch(() => []) /* missing in data from before 0.5.0 */, ...chunks]);
+  Object.assign(db, { stacks, lists, tfc, structures, targets, fuels, recipes: recipes.flat(), categories: db.meta.categories, defaults: new Map(db.meta.defaults), byOutput: new Map(), byId: new Map() });
   stacks.forEach(([id], i) => { const l = db.byId.get(id); if (l) l.push(i); else db.byId.set(id, [i]); });
   db.recipes.forEach((r, i) => {
     for (let k = 0; k < r[3].length; k += 3) {

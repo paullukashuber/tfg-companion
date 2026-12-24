@@ -29,7 +29,7 @@ import java.util.stream.Stream;
  */
 public final class ExportManager {
     /** Bump when the file format changes, so old exports are redone. */
-    private static final int FORMAT = 5;
+    private static final int FORMAT = 6;
     private static final long FRAME_BUDGET = 6_000_000;
     /** Frames are capped while the window is in the background, and nobody notices longer ones. */
     private static final long BACKGROUND_BUDGET = 80_000_000;

@@ -1,11 +1,9 @@
 import { amount, db, fmt, h, icon, idOf, isFluid, live, membersOf, nameOf, needRow, onLive, owned, post, refName, seconds, slot, store, toast } from '../data.js';
-import { isLookup, Planner, planSteps, TIERS } from '../planner.js';
+import { planSteps, TIERS } from '../planner.js';
+import { category, getPlanner, recipeDialogs } from '../recipes.js';
 
-let planner, plannerFor;
-export const getPlanner = () => { if (plannerFor !== db.recipes) { plannerFor = db.recipes; planner = new Planner(db); } return planner; };
 /** A filled mold and such, if something makes it: counting by id would take an empty one for it. */
 const isSpecial = stack => !!db.stacks[stack][3] && db.byOutput.has(stack);
-const category = recipe => db.categories[db.recipes[recipe][0]];
 
 /** "id*n,id*n" to [[stack, n]]. Ids survive a new export, table indexes do not. */
 function parse(text) {
@@ -18,30 +16,11 @@ function parse(text) {
   }).filter(Boolean);
 }
 
-function recipeFlow(recipe) {
-  const [, , inputs, outputs, catalysts, extra] = db.recipes[recipe];
-  const side = (flat, ref) => { const out = []; for (let i = 0; i < flat.length; i += 3) out.push(h('span', { className: 'q', title: ref(flat[i]) }, icon(membersOf(flat[i])[0], 28), `${amount(flat[i + 1], membersOf(flat[i])[0])}${flat[i + 2] < 1 ? ` (${fmt(flat[i + 2] * 100)} %)` : ''}`)); return out; };
-  return h('div', { className: 'flow' },
-    extra?.grid ? h('span', { className: 'grid3' }, extra.grid.map(ref => h('span', { title: ref === -1 ? '' : refName(ref) }, ref === -1 ? null : icon(membersOf(ref)[0])))) : side(inputs, refName),
-    catalysts.map(c => h('span', { className: 'q', title: `${refName(c)}, not used up` }, icon(membersOf(c)[0], 28), h('small', { className: 'muted' }, 'kept'))),
-    h('span', { className: 'muted' }, 'makes'), side(outputs, refName));
-}
-
-function recipeFacts(recipe) {
-  const extra = db.recipes[recipe][5] || {}, facts = [];
-  if (extra.volt) facts.push(`${fmt(extra.eu)} EU/t`);
-  if (extra.ticks) facts.push(seconds(extra.ticks));
-  if (extra.coil) facts.push(`coils ${fmt(extra.coil)} K`);
-  if (extra.heat) facts.push(`${fmt(extra.heat)} °C`);
-  if (extra.tier > 0) facts.push(`tier ${extra.tier} anvil`);
-  if (extra.conditions) facts.push(...extra.conditions);
-  return facts.join(', ');
-}
-
 export default function (root, args) {
   let targets = [], plan = null, project = '', joint = false;
   const settings = store.get('craft', { tier: 1, stop: true, storage: true });
-  let choices = {}, members = {};
+  let choices = {};
+  const members = {};
   const closed = new Set();
   const title = h('div', { className: 'stack' }), tree = h('div'), side = h('div', { className: 'materials stack sticky', style: { gap: '32px' } });
   const dialog = h('dialog', { onclick: e => { if (e.target === dialog) dialog.close(); } });
@@ -58,51 +37,11 @@ export default function (root, args) {
         h('label', { className: 'inline' }, h('input', { type: 'checkbox', checked: settings.storage, onchange: e => change({ storage: e.target.checked }) }), 'Use what I have'))),
     h('div', { className: 'craft' }, tree, side), dialog));
 
-  const refresh = () => { store.set('choices', { ...store.get('choices', {}), ...saved() }); compute(); };
-  /** Choices are kept by item id and recipe id so they still hold after the pack updates. */
-  const saved = () => Object.fromEntries(Object.entries(choices).map(([s, r]) => [idOf(+s), r === 'raw' ? 'raw' : db.recipes[r][1]]));
-  function restore() {
-    const byId = store.get('choices', {});
-    choices = {};
-    for (const [id, recipe] of Object.entries(byId)) for (const s of db.byId.get(id) || []) {
-      if (recipe === 'raw') { choices[s] = 'raw'; continue; }
-      const found = (db.byOutput.get(s) || []).find(r => recipe && db.recipes[r][1] === recipe);
-      if (found !== undefined) choices[s] = found;
-    }
-  }
-
-  function pickRecipe(stack) {
-    const ranked = getPlanner().ranked(stack, settings.tier, settings.stop), current = plan.nodes.get(stack)?.recipe;
-    const usable = ranked.filter(r => !isLookup(category(r.r).id)), found = ranked.filter(r => isLookup(category(r.r).id));
-    const set = value => {
-      if (value === undefined) { delete choices[stack]; const all = store.get('choices', {}); delete all[idOf(stack)]; store.set('choices', all); }
-      else choices[stack] = value;
-      dialog.close(); refresh();
-    };
-    const row = r => h('button', { className: `recipe${r === current ? ' on' : ''}`, onclick: () => set(r) },
-      h('span', { className: 'row' }, category(r).machines.length ? icon(membersOf(category(r).machines[0])[0], 24) : null, h('b', null, category(r).name), h('span', { className: 'muted' }, recipeFacts(r))), recipeFlow(r));
-    let shown = 40;
-    const body = h('div', { className: 'body' });
-    const fill = () => body.replaceChildren(
-      ...usable.slice(0, shown).map(x => row(x.r)),
-      usable.length > shown ? h('button', { className: 'btn', style: { margin: '14px 0' }, onclick: () => { shown += 60; fill(); } }, `Show ${Math.min(60, usable.length - shown)} more`) : '',
-      found.length ? h('details', { style: { marginTop: '16px' } }, h('summary', null, `Recycling, loot and lookups (${found.length})`), ...found.slice(0, 80).map(x => row(x.r))) : '');
-    fill();
-    dialog.replaceChildren(h('header', null, icon(stack), h('h2', { className: 'grow' }, nameOf(stack)),
-      choices[stack] !== undefined ? h('button', { className: 'btn', onclick: () => set(undefined) }, 'Automatic') : null,
-      h('button', { className: 'btn', onclick: () => set('raw') }, 'Do not craft'), h('button', { className: 'btn', onclick: () => dialog.close() }, 'Close')), body);
-    dialog.showModal();
-    (body.querySelector('.recipe.on') || body.querySelector('.recipe'))?.focus();
-  }
-
-  function pickMember(ref) {
-    dialog.replaceChildren(h('header', null, h('h2', { className: 'grow' }, refName(ref)), h('button', { className: 'btn', onclick: () => dialog.close() }, 'Close')),
-      h('div', { className: 'body' }, membersOf(ref).slice(0, 200).map(s => h('button', { className: 'pick', onclick: () => { members[ref] = s; dialog.close(); compute(); } }, icon(s), h('span', null, nameOf(s)), have(s) ? h('span', { className: 'num good' }, `have ${fmt(have(s))}`) : null))));
-    dialog.showModal();
-  }
+  const dialogs = recipeDialogs({ key: 'choices', dialog, changed: () => compute(), have, members, rank: s => getPlanner().ranked(s, settings.tier, settings.stop), current: s => plan.nodes.get(s)?.recipe });
 
   function compute() {
     if (!targets.length) return empty();
+    choices = dialogs.choices();
     plan = getPlanner().plan(targets, { tier: settings.tier, stopAtMaterials: settings.stop, choices, members, have });
     draw();
   }
@@ -135,8 +74,8 @@ export default function (root, args) {
           : h('span', { className: 'via' }, n.cut ? 'raw, every recipe needs itself' : 'raw material');
     const line = h('div', { className: 'node' },
       h('button', { className: 'toggle', style: { visibility: open ? 'visible' : 'hidden' }, 'aria-expanded': String(!collapsed), 'aria-label': `${collapsed ? 'Expand' : 'Collapse'} ${nameOf(stack)}`, onclick: () => { if (collapsed) closed.delete(stack); else closed.add(stack); drawTree(); } }, ''),
-      slot(stack), h('span', { className: 'grow' }, h('span', { className: 'qty' }, amount(need, stack)), ' ', nameOf(stack), others > 0 ? [' ', h('button', { className: 'linklike', style: { fontSize: '.9rem' }, onclick: () => pickMember(ref) }, `or ${others} other${others > 1 ? 's' : ''}`)] : null, h('div', null, status)),
-      hasRecipes ? h('button', { className: 'btn quiet', 'aria-label': `${n.recipe === null ? 'Craft it' : 'Change'}: ${nameOf(stack)}`, onclick: () => pickRecipe(stack) }, n.recipe === null ? 'Craft it' : 'Change') : null);
+      slot(stack), h('span', { className: 'grow' }, h('span', { className: 'qty' }, amount(need, stack)), ' ', nameOf(stack), others > 0 ? [' ', h('button', { className: 'linklike', style: { fontSize: '.9rem' }, onclick: () => dialogs.member(ref) }, `or ${others} other${others > 1 ? 's' : ''}`)] : null, h('div', null, status)),
+      hasRecipes ? h('button', { className: 'btn quiet', 'aria-label': `${n.recipe === null ? 'Craft it' : 'Change'}: ${nameOf(stack)}`, onclick: () => dialogs.recipe(stack) }, n.recipe === null ? 'Craft it' : 'Change') : null);
     const children = open && !collapsed ? n.inputs.map(i => i.tool || i.chance === 0
       ? h('li', null, h('div', { className: 'node' }, h('span', { className: 'toggle' }), slot(i.stack), h('span', { className: 'grow' }, h('span', { className: 'qty' }, fmt(i.per)), ' ', refName(i.ref), h('div', { className: 'via' }, 'tool, not used up'))))
       : i.cycle ? h('li', null, h('div', { className: 'node' }, h('span', { className: 'toggle' }), slot(i.stack), h('span', { className: 'grow' }, h('span', { className: 'qty' }, amount(i.amount, i.stack)), ' ', nameOf(i.stack), h('div', { className: 'bad' }, 'needs itself, get this one another way'))))
@@ -160,12 +99,12 @@ export default function (root, args) {
       h('section', { className: 'stack' }, h('div', { className: 'head' }, h('h2', null, 'Raw materials'), joint ? null : h('button', { className: 'btn', disabled: !live.state.inWorld, onclick: async () => { if (await post('api/goals', { add: { name: goalName, plan: targets.map(([s, n]) => `${idOf(s)}*${n}`).join(','), steps: steps() } })) toast('Pinned to your goals'); } }, 'Pin as goal')),
         raw.length ? h('ul', { className: 'list', style: { gap: '14px' } }, raw.map(([s, n]) => { const own = have(s); return needRow(s, nameOf(s), own, n, v => amount(v, s)); }))
           : h('p', { className: 'muted' }, 'Nothing, you have everything')),
-      plan.eu ? h('section', { className: 'stack' }, h('h2', null, 'Power'), h('p', null, `${fmt(plan.eu)} EU, ${seconds(plan.ticks)} of machine time with ${TIERS[settings.tier]} machines`)) : null,
+      plan.eu ? h('section', { className: 'stack' }, h('h2', null, 'Power'), h('p', null, `${fmt(plan.eu)} EU, ${seconds(plan.ticks)} of machine time with ${TIERS[settings.tier]} machines`), targets.length === 1 && settings.tier ? h('p', null, h('a', { href: `#/production?t=${encodeURIComponent(idOf(targets[0][0]))}` }, 'Plan a line that makes this all the time')) : null) : null,
       plan.tools.size ? h('section', { className: 'stack' }, h('h2', null, 'Tools and molds'), h('ul', { className: 'list' }, [...plan.tools].map(([ref]) => h('li', null, icon(membersOf(ref)[0], 24), h('span', { className: 'grow' }, refName(ref)))))) : null,
       h('section', { className: 'stack' }, h('h2', null, 'Order of work'), h('ol', { style: { margin: 0, paddingLeft: '22px' } }, order.map(n => h('li', { style: { padding: '3px 0' } }, `${nameOf(n.stack)} ×${fmt(n.make)} `, h('span', { className: 'muted' }, category(n.recipe).name)))))].filter(Boolean));
   }
 
-  function update({ query }) { targets = parse(query.get('t')); project = (query.get('n') || '').slice(0, 100); joint = query.has('joint'); members = {}; closed.clear(); restore(); compute(); }
+  function update({ query }) { targets = parse(query.get('t')); project = (query.get('n') || '').slice(0, 100); joint = query.has('joint'); for (const k in members) delete members[k]; closed.clear(); compute(); }
   let last = '';
   const off = onLive(state => { const key = JSON.stringify([state.inventory, state.containers, state.inWorld]); if (key !== last) { last = key; if (targets.length && !dialog.open) compute(); } });
   update(args);

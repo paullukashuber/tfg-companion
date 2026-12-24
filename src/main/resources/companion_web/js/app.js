@@ -4,13 +4,13 @@ import { connect, db, fmt, h, icon, idOf, itemSearch, live, loadData, onLive } f
 const PAGES = [
   ['now', 'Now', 'minecraft:clock'], ['structures', 'Structures', 'gtceu:electric_blast_furnace'], ['crafting', 'Crafting', 'tfc:wood/planks/oak_workbench'], ['smithing', 'Smithing', 'tfc:metal/anvil/steel'],
   ['metals', 'Metals', 'gtceu:tin_ingot'], ['ores', 'Ores', 'tfc:ore/normal_native_copper'], ['crops', 'Crops', 'tfc:food/wheat'], ['storage', 'Storage', 'tfc:wood/chest/oak'],
-  ['make', 'Make now', 'gtceu:steel_hammer'],
+  ['make', 'Make now', 'gtceu:steel_hammer'], ['production', 'Production', 'gtceu:lv_assembler'],
 ];
 const main = document.getElementById('main'), nav = document.getElementById('nav'), liveText = document.getElementById('live');
 // The menu is a hotbar: a slot per page, and the number keys switch between them as in the game.
 const drawNav = () => {
   const open = nav.querySelector('[aria-current]')?.dataset.id;
-  nav.replaceChildren(...PAGES.map(([id, name, item], i) => h('a', { href: '#/' + id, 'data-id': id, 'aria-current': id === open ? 'page' : null, 'aria-keyshortcuts': String(i + 1), title: `${name} (key ${i + 1})` }, icon(db.byId.get(item)?.[0] ?? -1), name)));
+  nav.replaceChildren(...PAGES.map(([id, name, item], i) => h('a', { href: '#/' + id, 'data-id': id, 'aria-current': id === open ? 'page' : null, 'aria-keyshortcuts': String((i + 1) % 10), title: `${name} (key ${(i + 1) % 10})` }, icon(db.byId.get(item)?.[0] ?? -1), name)));
 };
 drawNav();
 
@@ -31,7 +31,7 @@ document.getElementById('find').append(find);
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input, select, textarea') || document.querySelector('dialog[open]')) return;
   if (e.key === '/') { e.preventDefault(); find.querySelector('input').focus(); }
-  else if (PAGES[+e.key - 1]) location.hash = '#/' + PAGES[+e.key - 1][0];
+  else if (/^\d$/.test(e.key) && PAGES[(+e.key + 9) % 10]) location.hash = '#/' + PAGES[(+e.key + 9) % 10][0];
 });
 
 let cleanup = null, token = 0, current = null;

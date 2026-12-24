@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- **Production page.** Say how many of an item you want per second, minute or hour. It shows the machines to build at your tier and how busy each one is, the power they draw, the generators and fuel that cover it, and what to bring in or take away. Swap any recipe, or make an ingredient in the line too.
+- Fixed crafting plans that listed a dimension such as "Earth" as a raw material.
+- The pack's data is read again once after this update.
+
 ## 0.4.1
 
 - Prepared for publication: licence texts in the jar, project links in the mod list. Plays the same as 0.4.0.

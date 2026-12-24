@@ -16,6 +16,13 @@ export function overclock(eu, volt, ticks, tier) {
   while (steps-- > 0 && time > 1) { time = Math.max(1, Math.floor(time / 2)); power *= 4; }
   return { ticks: time, eu: power };
 }
+/** The Large Chemical Reactor gets four times as fast per tier instead of twice, so it needs no more energy per item. */
+const PERFECT = 'gtceu:large_chemical_reactor';
+function perfectOverclock(eu, volt, ticks, tier) {
+  let steps = Math.max(0, tier - Math.max(1, tierOf(volt))), time = ticks, power = eu;
+  while (steps-- > 0 && time >= 4) { time /= 4; power *= 4; }
+  return { ticks: Math.max(1, Math.floor(time)), eu: power };
+}
 
 // Categories that list where something is found or duplicate another category. Shown when asked for, never picked.
 const NEVER = /^(ali:|tacz|taczammoquery:|diggerhelmet:|tfg:(item_repair|ore_vein_info|fluid_vein_info|panning_loot|sluicing_loot|block_interaction)|create:automatic_shaped|greate:automatic_packing|deafission:hb_|ae2:(p2p_attunement|condenser)|gtceu:(scanner|research_station)|exposure:)|_recycling$/;
@@ -34,6 +41,7 @@ const categoryCost = id => {
   if (id.startsWith('gtceu:')) return 2;
   return 3;
 };
+const BUCKETS = /^create:(draining|filling)$/;
 const ABOVE_TIER = 2000, UNOBTAINABLE = 5000;
 const LARGE = { nugget: 1.2, dust_tiny: 1.2, tiny: 1.2, small: 2.6, double: 20 };
 
@@ -157,12 +165,11 @@ export class Planner {
   }
 
   /**
-   * targets: [[stack, amount]]. options: { tier, stopAtMaterials, choices: {stack: recipe | 'raw'}, members: {ref: stack}, have(stack) }
-   * Returns { nodes: Map(stack -> node), order, raw, tools, eu, ticks }.
+   * Settles on a recipe for the targets and everything that goes into them, without amounts.
+   * Returns { nodes: Map(stack -> node), order: nodes with inputs before outputs, roots }.
    */
-  plan(targets, options = {}) {
-    const tier = options.tier ?? 1, choices = options.choices || {}, have = options.have || (() => 0);
-    const opts = { ...options, tier, stopAtMaterials: !!options.stopAtMaterials };
+  resolve(targets, opts, ranked) {
+    const { choices = {} } = opts;
     const nodes = new Map(), active = new Set(), order = [];
     const roots = new Set(targets.map(t => t[0]));
 
@@ -172,8 +179,8 @@ export class Planner {
       active.add(stack);
       const node = { stack, recipe: null, inputs: [], need: 0, have: 0, make: 0, runs: 0, cut: false };
       const choice = choices[stack];
-      if (choice !== 'raw' && (choice !== undefined || roots.has(stack) || !this.isRaw(stack, options.stopAtMaterials))) {
-        const candidates = choice !== undefined ? [choice] : this.ranked(stack, tier, opts.stopAtMaterials).filter(c => c.cost < Infinity).slice(0, 6).map(c => c.r);
+      if (choice !== 'raw' && (choice !== undefined || roots.has(stack) || !this.isRaw(stack, opts.stopAtMaterials))) {
+        const candidates = choice !== undefined ? [choice] : ranked(stack).filter(c => c.cost < Infinity).slice(0, 6).map(c => c.r);
         for (const recipe of candidates) {
           const inputs = this.inputs(recipe, opts);
           // Commit only if no input leads back here. Inputs explored on a failed attempt stay valid on their own.
@@ -189,6 +196,17 @@ export class Planner {
       return true;
     };
     for (const [stack] of targets) visit(stack);
+    return { nodes, order, roots };
+  }
+
+  /**
+   * targets: [[stack, amount]]. options: { tier, stopAtMaterials, choices: {stack: recipe | 'raw'}, members: {ref: stack}, have(stack) }
+   * Returns { nodes: Map(stack -> node), order, raw, tools, eu, ticks }.
+   */
+  plan(targets, options = {}) {
+    const tier = options.tier ?? 1, have = options.have || (() => 0);
+    const opts = { ...options, tier, stopAtMaterials: !!options.stopAtMaterials };
+    const { nodes, order, roots } = this.resolve(targets, opts, stack => this.ranked(stack, tier, opts.stopAtMaterials));
 
     for (const [stack, amount] of targets) nodes.get(stack).need += amount;
     const raw = new Map(), tools = new Map();
@@ -222,6 +240,60 @@ export class Planner {
     return { nodes, steps, raw, tools, eu, ticks, targets };
   }
 
+  /**
+   * As `ranked`, but what a machine can do comes before what takes hands, unless your tier cannot run it or it is a big detour.
+   * Emptying buckets makes nothing.
+   */
+  rankedForMachines(stack, tier, stopAtMaterials) {
+    const ranked = this.ranked(stack, tier, stopAtMaterials).filter(c => !BUCKETS.test(this.db.categories[this.db.recipes[c.r][0]].id));
+    const cheapest = Math.min(...ranked.map(c => (c.cost < 0 ? Infinity : c.cost)));
+    const runs = c => { const extra = this.db.recipes[c.r][5]; return extra?.ticks > 0 && !(extra.volt && tierOf(extra.volt) > tier) && c.cost < Infinity && !(c.cost > cheapest * 2 + 100); };
+    return [...ranked.filter(runs), ...ranked.filter(c => !runs(c))];
+  }
+
+  /**
+   * A line that runs without a break. targets: [[stack, amount per second]], options as for `plan`, without stock.
+   * Nothing is rounded except the number of machines you have to build.
+   * Each step: { stack, recipe, need, runs (per second), exact, machines, eu, ticks, tier, above, byHand }.
+   * `eu` is what the line draws on average, `peak` what it draws when every machine runs at once.
+   */
+  rate(targets, options = {}) {
+    const tier = options.tier ?? 1, opts = { ...options, tier, stopAtMaterials: !!options.stopAtMaterials };
+    const { nodes, order } = this.resolve(targets, opts, stack => this.rankedForMachines(stack, tier, opts.stopAtMaterials));
+    for (const [stack, amount] of targets) nodes.get(stack).need += amount;
+    const external = new Map(), surplus = new Map(), kept = new Set(), steps = [];
+    const add = (map, stack, n) => map.set(stack, (map.get(stack) || 0) + n);
+    let eu = 0, peak = 0;
+    for (let i = order.length - 1; i >= 0; i--) {
+      const node = order[i];
+      if (node.need <= 0) continue;
+      if (node.recipe === null) { add(external, node.stack, node.need); continue; }
+      const [cat, , , outputs, , extra] = this.db.recipes[node.recipe];
+      const step = { stack: node.stack, recipe: node.recipe, need: node.need, runs: node.need / this.output(node.recipe, node.stack), inputs: node.inputs, exact: 0, machines: 0, eu: 0 };
+      if (extra?.eu > 0 && extra.ticks > 0) {
+        const needs = tierOf(extra.volt);
+        step.tier = Math.max(tier, needs);
+        step.above = needs > tier;
+        Object.assign(step, (this.db.categories[cat].id === PERFECT ? perfectOverclock : overclock)(extra.eu, extra.volt, extra.ticks, step.tier));
+      } else if (extra?.ticks > 0) step.ticks = extra.ticks;
+      else step.byHand = true;
+      if (!step.byHand) {
+        step.exact = step.runs * step.ticks / 20;
+        step.machines = Math.ceil(step.exact - 1e-9);
+        eu += step.exact * step.eu;
+        peak += step.machines * step.eu;
+      }
+      for (const input of node.inputs) {
+        if (input.tool || input.chance === 0) { kept.add(input.ref); continue; }
+        const n = input.per * input.chance * step.runs;
+        if (input.cycle) add(external, input.stack, n); else nodes.get(input.stack).need += n;
+      }
+      for (let o = 0; o < outputs.length; o += 3) if (outputs[o] !== node.stack && outputs[o + 2] > 0) add(surplus, outputs[o], outputs[o + 1] * outputs[o + 2] * step.runs);
+      steps.push(step);
+    }
+    return { steps, external, surplus, kept, eu, peak };
+  }
+
   inputs(recipe, options) {
     const [, , flat, , catalysts] = this.db.recipes[recipe];
     const inputs = [];
@@ -232,6 +304,45 @@ export class Planner {
     for (const ref of catalysts) inputs.push({ ref, stack: this.pick(ref, options), per: 1, chance: 0, tool: true });
     return inputs;
   }
+}
+
+/** The machine to build for a category at a tier: the one of that tier, or the multiblock the category is named after. */
+export function machineFor(category, tier, stacks) {
+  const machines = category.machines.filter(m => m >= 0), path = category.id.split(':')[1], idOf = m => stacks[m][0];
+  return machines.find(m => tier !== undefined && idOf(m).startsWith(`gtceu:${TIERS[tier].toLowerCase()}_`))
+    ?? machines.find(m => idOf(m).split(':')[1] === path) ?? machines[0] ?? -1;
+}
+
+/** Generators in one block. They burn as many portions at once as fit their voltage, and waste nothing at any tier. */
+const GENERATOR = /^gtceu:(lv|mv|hv)_(steam_turbine|combustion|gas_turbine)$/;
+
+/**
+ * What could power a line. fuels: [[category, inputs, outputs, EU/t, ticks, conditions]].
+ * Returns one entry per kind of generator, using the highest it comes in up to `tier`: { machine, tier, category, fuels: [{ inputs: [[ref, per second]], output, count }] },
+ * where `count` covers the peak and fuel is for the average. Large generators are left out, as theirs depends on the rotor or on additives.
+ */
+export function generators({ fuels = [], categories, stacks }, { eu, peak }, tier) {
+  const kinds = new Map();
+  for (const [cat, flat, , out, ticks] of fuels) {
+    let kind = kinds.get(cat);
+    if (kind === undefined) {
+      let best = null;
+      for (const ref of categories[cat].machines) {
+        const match = ref >= 0 && GENERATOR.exec(stacks[ref][0]);
+        if (!match) continue;
+        const t = TIERS.indexOf(match[1].toUpperCase());
+        if (t <= tier && (!best || t > best.tier)) best = { machine: ref, tier: t };
+      }
+      kinds.set(cat, kind = best && { ...best, category: cat, fuels: [] });
+    }
+    const portions = kind && Math.floor(VOLTAGES[kind.tier] / out);
+    if (!portions) continue;
+    const inputs = [];
+    for (let i = 0; i < flat.length; i += 3) if (flat[i + 2] > 0) inputs.push([flat[i], flat[i + 1] * flat[i + 2] * eu * 20 / (out * ticks)]);
+    kind.fuels.push({ inputs, output: portions * out, count: Math.ceil(peak / (portions * out) - 1e-9) });
+  }
+  const total = f => f.inputs.reduce((n, [, x]) => n + x, 0);
+  return [...kinds.values()].filter(k => k?.fuels.length).map(k => ({ ...k, fuels: k.fuels.sort((a, b) => total(a) - total(b)) }));
 }
 
 /**

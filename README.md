@@ -52,8 +52,9 @@ Only you need the mod. Servers and the people you play with do not.
 | **Crops** | What grows where you are standing |
 | **Storage** | Every container you have opened, with "Where did I put it?" across all of them. The Food view lists what rots first |
 | **Make now** | What you can make with what you have, and what lacks just one thing |
+| **Production** | Say how many of an item you want per second and see which machines to build, how much power they draw, which generators cover it and what to bring in |
 
-Everything is read from your installed pack, so it matches your version. The keys **1** to **9** switch pages, and **/** jumps to the search.
+Everything is read from your installed pack, so it matches your version. The keys **1** to **9** and **0** switch pages, and **/** jumps to the search.
 
 <details>
 <summary>More pictures</summary>
@@ -115,6 +116,7 @@ The companion sends nothing to the internet. The website is reachable only from 
 - A timer starts only after you have looked at the thing for about a second. Ovens, pots, firepits and torches are not tracked.
 - What is inside backpacks and lunchboxes is not counted.
 - Fluids are listed in plans but not counted.
+- Production plans leave out better coils, parallel hatches, batch mode and the extra byproducts of higher tiers. They suggest only the small generators up to HV, because the output of the large ones depends on the rotor or on additives. Fuel for boilers and losses in cables are not included.
 - Playing together was tested in a world opened to LAN. Timers and food have not been tested on a dedicated server, and neither have the timers for smoking strings and compost tumblers at all.
 - The companion is in English only.
 

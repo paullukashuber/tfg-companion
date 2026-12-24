@@ -1,7 +1,7 @@
 import { amount, db, fmt, h, icon, idOf, isFluid, live, membersOf, nameOf, onLive, owned, refName, slot, store } from '../data.js';
 import { byWorth, findMakeable, isDecor, usefulness } from '../finder.js';
 import { TIERS } from '../planner.js';
-import { getPlanner } from './crafting.js';
+import { getPlanner } from '../recipes.js';
 
 let uses, usesFor;
 const getUses = () => { if (usesFor !== db.recipes) { usesFor = db.recipes; uses = usefulness(db); } return uses; };
