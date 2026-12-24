@@ -1,5 +1,5 @@
 import { db, fmt, h, icon, idOf, isFluid, itemSearch, membersOf, nameOf, refName, seconds, slot, store } from '../data.js';
-import { generators, machineFor, TIERS, VOLTAGES } from '../planner.js';
+import { generators, machineFor, TIERS, TOP_TIER, VOLTAGES } from '../planner.js';
 import { category, getPlanner, recipeDialogs } from '../recipes.js';
 
 const UNITS = { s: ['per second', 1], min: ['per minute', 60], h: ['per hour', 3600] };
@@ -10,10 +10,18 @@ export function rateText(perSecond, fluid = false) {
   const [unit, factor] = perSecond >= .1 ? ['s', 1] : perSecond * 60 >= .1 ? ['min', 60] : ['h', 3600], n = perSecond * factor;
   return `${n > 0 && n < .01 ? 'under 0.01' : fmt(n >= 100 ? Math.round(n) : Math.round(n * 100) / 100)}${fluid ? ' mB' : ''}/${unit}`;
 }
+const HAND = /^minecraft:crafting$|knapping|scraping|sewing|glassworking|artisan|_loot$/;
+const PLACES = { overworld: 'the Overworld', 'the nether': 'the Beneath', moon: 'the Moon' };
+/** "Only in the Overworld or the Beneath", from the conditions of a fuel. */
+export function placesText(conditions = []) {
+  const places = conditions.map(c => /^Dimension: (.+)$/.exec(c)?.[1]).filter(Boolean).map(p => PLACES[p] || p[0].toUpperCase() + p.slice(1)).sort().reverse();
+  return places.length ? `Only in ${places.join(' or ')}` : '';
+}
 const times = n => `${fmt(n)} ×`;
 
 export default function (root, args) {
   const settings = store.get('line', { tier: Math.max(1, store.get('craft', {}).tier || 1), stop: true, unit: 's', fuels: { 'gtceu:combustion_generator': 'gtceu:diesel', 'gtceu:gas_turbine': 'gtceu:benzene' } });
+  settings.tier = Math.min(settings.tier, TOP_TIER);
   let target = null, perSecond = 1, line = null;
   const members = {};
   const title = h('div', { className: 'stack' }), steps = h('div', { className: 'stack' }), side = h('div', { className: 'materials stack sticky', style: { gap: '32px' } });
@@ -28,7 +36,7 @@ export default function (root, args) {
 
   root.append(h('div', { className: 'page' },
     h('div', { className: 'head' }, title, h('div', { className: 'row', style: { columnGap: '22px' } },
-      h('select', { 'aria-label': 'Your voltage tier', onchange: e => change({ tier: +e.target.value }) }, TIERS.map((t, i) => (i ? h('option', { value: i, selected: i === settings.tier }, `${t} machines`) : null))),
+      h('select', { 'aria-label': 'Your voltage tier', onchange: e => change({ tier: +e.target.value }) }, TIERS.map((t, i) => (i && i <= TOP_TIER ? h('option', { value: i, selected: i === settings.tier }, `${t} machines`) : null))),
       h('label', { className: 'inline' }, h('input', { type: 'checkbox', checked: settings.stop, onchange: e => change({ stop: e.target.checked }) }), 'Stop at ingots, dusts and fluids'))),
     h('div', { className: 'craft machines' }, steps, side), dialog));
 
@@ -51,11 +59,12 @@ export default function (root, args) {
     const notes = [extra.coil ? `coils for ${fmt(extra.coil)} K` : null, ...(extra.conditions || [])].filter(Boolean);
     return h('div', null,
       h('div', { className: 'item' }, slot(step.stack), h('span', null, nameOf(step.stack), h('small', null, rateText(step.need, isFluid(step.stack))))),
-      step.byHand ? h('div', null, 'By hand', h('small', null, `${cat.name}, ${rateText(step.runs)}`))
+      step.untimed ? machine < 0 || HAND.test(cat.id) ? h('div', null, 'By hand', h('small', null, `${cat.name}, ${rateText(step.runs)}`))
+        : h('div', { className: 'item' }, icon(machine), h('span', null, nameOf(machine), h('small', null, `${rateText(step.runs)}, time not known`)))
         : h('div', { className: 'item' }, icon(machine), h('span', null, h('b', null, times(step.machines)), ' ', machine < 0 ? cat.name : nameOf(machine),
           h('small', null, `${Math.max(1, Math.round(step.exact / step.machines * 100))} % busy, ${seconds(step.ticks)} each`),
           step.above ? h('small', { className: 'bad' }, `Needs ${TIERS[step.tier]}, above your tier`) : null, notes.length ? h('small', null, notes.join(', ')) : null)),
-      h('span', null, step.eu ? [`${fmt(step.eu * step.machines)} EU/t`, step.machines > 1 ? h('small', null, `${fmt(step.eu)} each`) : null] : h('small', null, step.byHand ? 'No power' : 'No EU, burns fuel')),
+      h('span', null, step.eu ? [`${fmt(step.eu * step.machines)} EU/t`, step.machines > 1 ? h('small', null, `${fmt(step.eu)} each`) : null] : h('small', null, step.untimed ? 'No EU' : 'No EU, burns fuel')),
       h('button', { className: 'btn quiet', 'aria-label': `Change: ${nameOf(step.stack)}`, onclick: () => dialogs.recipe(step.stack) }, 'Change'));
   }
 
@@ -65,7 +74,7 @@ export default function (root, args) {
       const key = f => idOf(membersOf(f.inputs[0][0])[0]), id = db.categories[g.category].id;
       const fuel = g.fuels.find(f => key(f) === settings.fuels[id]) || g.fuels[0];
       return h('li', { className: 'gen' }, h('div', { className: 'item' }, slot(g.machine), h('span', null, h('b', null, times(fuel.count)), ' ', nameOf(g.machine),
-        h('small', null, `${fmt(fuel.output)} EU/t each, ${fuel.inputs.map(([ref, n]) => `${rateText(n, isFluid(membersOf(ref)[0]))}${g.fuels.length > 1 && fuel.inputs.length === 1 ? '' : ` ${refName(ref)}`}`).join(', ')}`))),
+        h('small', null, `${fmt(fuel.output)} EU/t each, ${fuel.inputs.map(([ref, n]) => `${rateText(n, isFluid(membersOf(ref)[0]))}${g.fuels.length > 1 && fuel.inputs.length === 1 ? '' : ` ${refName(ref)}`}`).join(', ')}`), placesText(fuel.conditions) ? h('small', null, placesText(fuel.conditions)) : null)),
       g.fuels.length > 1 ? h('select', { 'aria-label': `Fuel for ${nameOf(g.machine)}`, onchange: e => change({ fuels: { ...settings.fuels, [id]: e.target.value } }) }, g.fuels.map(f => h('option', { value: key(f), selected: f === fuel }, f.inputs.map(([ref]) => refName(ref)).join(' + ')))) : null);
     });
   }
@@ -75,10 +84,10 @@ export default function (root, args) {
     title.replaceChildren(h('div', { className: 'item', style: { flexWrap: 'wrap', gap: '14px 22px' } }, slot(target, undefined, 64), h('h1', null, nameOf(target)),
       h('label', { className: 'inline' }, isFluid(target) ? 'mB' : 'Amount', h('input', { type: 'number', min: 0, step: 'any', value: +(perSecond * factor).toPrecision(6), onchange: e => { const n = +e.target.value; if (n > 0) go(target, Math.min(n / factor, 1e6)); else e.target.value = +(perSecond * factor).toPrecision(6); } })),
       h('select', { 'aria-label': 'Time unit', onchange: e => change({ unit: e.target.value }) }, Object.entries(UNITS).map(([k, [name]]) => h('option', { value: k, selected: k === settings.unit }, name)))));
-    const total = line.steps.reduce((n, s) => n + s.machines, 0), hand = line.steps.some(s => s.byHand);
+    const total = line.steps.reduce((n, s) => n + s.machines, 0), untimed = line.steps.some(s => s.untimed);
     steps.replaceChildren(h('h2', null, line.steps.length ? `${fmt(total)} ${total === 1 ? 'machine' : 'machines'}` : 'Nothing makes this'),
       line.steps.length ? h('div', { className: 'rows line' }, h('div', { className: 'cols' }, ['Makes', 'With', 'Power', ''].map(x => h('span', null, x))), line.steps.map(row)) : h('p', { className: 'muted' }, 'You set it to be brought in, or no recipe leads to it. ', h('button', { className: 'linklike', onclick: () => dialogs.recipe(target) }, 'Choose a recipe')),
-      hand ? h('p', { className: 'muted' }, 'For steps by hand no machine is known. "Change" may offer a recipe with one.') : '',
+      untimed ? h('p', { className: 'muted' }, 'Some steps are done by hand or have no known time, so they are missing from the number of machines. "Change" may offer a recipe that has one.') : '',
       h('div', { style: { maxWidth: '520px', marginTop: '14px' } }, picker));
 
     const flows = (map, craftable) => h('ul', { className: 'list' }, [...map].filter(([, n]) => n > 0).sort((a, b) => isFluid(a[0]) - isFluid(b[0]) || b[1] - a[1]).map(([s, n]) => h('li', null, slot(s), h('span', { className: 'grow' }, nameOf(s),

@@ -107,7 +107,7 @@ test('a line rounds only the machines, and adds up over its steps', () => {
 });
 test('steps without a machine are by hand, and emptying buckets is not a step', () => {
   const [gear] = line.rate([[17, 1]], { tier: 1, stopAtMaterials: true }).steps;
-  assert.ok(gear.byHand);
+  assert.ok(gear.untimed);
   assert.equal(gear.machines, 0);
   assert.equal(line.rate([[18, 10]], { tier: 1 }).steps[0].recipe, 6);
 });
@@ -134,4 +134,18 @@ test('names the machine of the tier, or the multiblock itself', () => {
   assert.equal(machineFor(lineDb.categories[1], 2, lineDb.stacks), 6);
   assert.equal(machineFor(lineDb.categories[0], 2, lineDb.stacks), 8);
   assert.equal(machineFor(lineDb.categories[2], undefined, lineDb.stacks), -1);
+  const stacks = ['gtceu:hp_steam_oven', 'tfg:lv_food_oven', 'tfg:mv_food_oven'].map(id => [id]), oven = { id: 'gtceu:food_oven', machines: [0, 1, 2] };
+  assert.deepEqual([1, 2, 9].map(t => machineFor(oven, t, stacks)), [1, 2, 2]);
+});
+test('a line does not plan with what is cheap only from a bucket', () => {
+  // Plastic from monomer, or from a catalyst that is dear unless you count a bucket of it.
+  const names = ['x:plastic', 'x:monomer', 'x:catalyst', 'x:bucket', 'x:rare', 'x:log'], recipes = [
+    [0, 'plain', [1, 1, 1], [0, 1, 1], [], { eu: 30, volt: 30, ticks: 20 }], [0, 'fancy', [2, 1, 1], [0, 1, 1], [], { eu: 30, volt: 30, ticks: 20 }],
+    [0, 'monomer', [5, 20, 1], [1, 1, 1], [], { eu: 30, volt: 30, ticks: 20 }], [0, 'catalyst', [4, 90, 1], [2, 1, 1], [], { eu: 30, volt: 30, ticks: 20 }],
+    [1, 'pour', [3, 1, 1], [2, 1000, 1], []], [0, 'rare', [5, 1, 1], [4, 1, 1], [], { eu: 30, volt: 30, ticks: 20 }], [1, 'fill', [5, 1, 1], [3, 1, 1], []]];
+  const made = new Map();
+  recipes.forEach((r, i) => made.set(r[3][0], [...(made.get(r[3][0]) || []), i]));
+  const p = new Planner({ stacks: names.map(id => [id, id, 0]), lists: [], recipes, byOutput: made, categories: [{ id: 'gtceu:mixer', machines: [] }, { id: 'create:draining', machines: [] }], defaults: new Map() });
+  assert.equal(p.plan([[0, 1]], { tier: 1 }).nodes.get(0).recipe, 1);
+  assert.equal(p.rate([[0, 1]], { tier: 1 }).steps[0].recipe, 0);
 });
