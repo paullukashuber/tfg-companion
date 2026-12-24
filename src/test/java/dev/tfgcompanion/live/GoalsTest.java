@@ -26,6 +26,9 @@ class GoalsTest {
         }
         return s.toString().trim();
     }
+    private static JsonObject pour(String name) {
+        return json("{'name':'" + name + "','steps':[{'id':'m:" + name + "','name':'P','root':1,'made':1,'in':[[1,144]]},{'id':'m:metal','name':'Metal','fluid':true}]}");
+    }
     /** Two plates per machine, one ingot per plate. */
     private static JsonObject machine(String name, int count, int base) {
         return json("{'name':'" + name + "','plan':'x','steps':[{'id':'m:" + name + "','name':'M','root':" + count + ",'base':" + base + ",'made':1,'in':[[1,2]]},{'id':'m:plate','name':'Plate','made':1,'in':[[2,1]]},{'id':'m:ingot','name':'Ingot'}]}");
@@ -65,7 +68,7 @@ class GoalsTest {
     }
 
     @Test
-    void fluidsAndSpecialItemsAreNeverOwned() {
+    void fluidsAreCountedApartAndSpecialItemsNever() {
         // Head from a filled mold, which takes 144 mB of metal (one ingot) and an empty mold with the same id.
         final JsonObject g = Goals.add(Goals.empty(), json("{'name':'head','steps':[{'id':'m:head','name':'Head','root':1,'made':1,'in':[[1,1]]},{'id':'m:mold','name':'Filled','special':true,'made':1,'in':[[2,144],[3,1]]},{'id':'m:metal','name':'Metal','fluid':true,'made':144,'in':[[4,1]]},{'id':'m:mold','name':'Mold'},{'id':'m:ingot','name':'Ingot'}]}"));
         assertEquals("m:mold 1/1; m:ingot 0/1;", rows(g, Map.of("m:mold", 1, "m:metal", 999)));
@@ -73,6 +76,11 @@ class GoalsTest {
         final JsonObject raw = Goals.view(Goals.add(Goals.empty(), json("{'name':'h','steps':[{'id':'m:head','name':'Head','root':2,'made':1,'in':[[1,144]]},{'id':'m:metal','name':'Metal','fluid':true}]}")), Map.of());
         assertEquals(0, raw.getAsJsonArray("items").size());
         assertEquals(288, raw.getAsJsonArray("fluids").get(0).getAsJsonObject().get("count").getAsInt());
+        assertEquals("m:mold 1/1; m:ingot 0/1;", rows(g, Map.of("m:mold", 1, "fluid|m:metal", 100)), "too little metal still takes a whole batch");
+        assertEquals("m:mold 1/1;", rows(g, Map.of("m:mold", 1, "fluid|m:metal", 144)), "metal in a tank needs no ingot");
+        final JsonObject two = Goals.show(Goals.add(Goals.add(Goals.empty(), pour("a")), pour("b")), Goals.ALL);
+        final JsonObject tank = Goals.view(two, Map.of("fluid|m:metal", 200)).getAsJsonArray("fluids").get(0).getAsJsonObject();
+        assertEquals("200/288", tank.get("have") + "/" + tank.get("count"), "two goals share one tank");
     }
 
     @Test

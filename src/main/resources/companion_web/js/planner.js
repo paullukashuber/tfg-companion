@@ -350,7 +350,7 @@ export function generators({ fuels = [], categories, stacks }, { eu, peak }, tie
 
 /**
  * A plan as steps the mod can recount on its own whenever the player's stock changes, finished items first. Pass a plan
- * made with an empty stock, so that no branch is missing. The mod cannot see fluids, so they are marked. `isSpecial` marks stacks whose id is not enough to recognise them, like filled molds.
+ * made with an empty stock, so that no branch is missing. Fluids are marked, because they are counted apart. `isSpecial` marks stacks whose id is not enough to recognise them, like filled molds.
  */
 export function planSteps(plan, planner, { idOf, nameOf, isFluid, isSpecial = () => false, own }) {
   const roots = new Map();

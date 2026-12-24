@@ -58,7 +58,7 @@ The website is plain JavaScript without a build step. Start the game with this J
 The companion is a guide, not a cheat. Changes should keep to this:
 
 - It never plays for you: no clicking, no automation.
-- It never shows what you could not know, such as where a vein is or what is in a container you have not opened.
+- It never shows what you could not know, such as where a vein is or what is in a container you have not opened or a tank you have not looked at.
 - It stays client-only and works on servers that do not have it.
 - It makes no requests to the internet.
 

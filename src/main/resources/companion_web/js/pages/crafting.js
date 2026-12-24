@@ -1,4 +1,4 @@
-import { amount, db, fmt, h, icon, idOf, isFluid, live, membersOf, nameOf, needRow, onLive, owned, post, refName, seconds, slot, store, toast } from '../data.js';
+import { amount, db, fmt, h, icon, idOf, isFluid, live, membersOf, nameOf, needRow, onLive, owned, post, refName, seconds, slot, stockKey, store, toast } from '../data.js';
 import { planSteps, TIERS } from '../planner.js';
 import { category, getPlanner, recipeDialogs } from '../recipes.js';
 
@@ -24,7 +24,7 @@ export default function (root, args) {
   const closed = new Set();
   const title = h('div', { className: 'stack' }), tree = h('div'), side = h('div', { className: 'materials stack sticky', style: { gap: '32px' } });
   const dialog = h('dialog', { onclick: e => { if (e.target === dialog) dialog.close(); } });
-  const have = stack => (live.state.inWorld && settings.storage && !isFluid(stack) && !isSpecial(stack) ? owned(idOf(stack)) : 0);
+  const have = stack => (live.state.inWorld && settings.storage && !isSpecial(stack) ? owned(stockKey(stack)) : 0);
 
   const go = next => { location.hash = '#/crafting?t=' + next.map(([s, n]) => `${encodeURIComponent(idOf(s))}*${n}`).join(','); };
   const change = patch => { Object.assign(settings, patch); store.set('craft', settings); compute(); };
@@ -51,7 +51,7 @@ export default function (root, args) {
     const picks = { ...members };
     for (const n of plan.nodes.values()) for (const i of n.inputs) if (i.ref < -1) picks[i.ref] = i.stack;
     const full = getPlanner().plan(targets, { tier: settings.tier, stopAtMaterials: settings.stop, choices, members: picks });
-    return planSteps(full, getPlanner(), { idOf, nameOf, isFluid, isSpecial, own: s => owned(idOf(s)) });
+    return planSteps(full, getPlanner(), { idOf, nameOf, isFluid, isSpecial, own: s => owned(stockKey(s)) });
   }
 
   function empty() {

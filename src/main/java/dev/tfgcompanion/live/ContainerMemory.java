@@ -2,8 +2,13 @@ package dev.tfgcompanion.live;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.gregtechceu.gtceu.api.machine.MetaMachine;
+import com.gregtechceu.gtceu.common.machine.storage.DrumMachine;
+import com.gregtechceu.gtceu.common.machine.storage.QuantumTankMachine;
 import dev.tfgcompanion.CompanionConfig;
+import net.dries007.tfc.common.blockentities.BarrelBlockEntity;
 import net.dries007.tfc.common.blockentities.InventoryBlockEntity;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -13,22 +18,27 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 
 /**
  * Remembers the contents of block containers the player opened. This only records what was on screen anyway,
- * so it works on any server and shows nothing the player has not seen.
+ * so it works on any server and shows nothing the player has not seen. Tanks count once the player has looked at them:
+ * what is in them is what the block overlay (Jade) shows. They have "fluids", mB by id, even when they are empty.
  */
 public final class ContainerMemory {
     private static BlockPos clicked;
@@ -92,8 +102,69 @@ public final class ContainerMemory {
 
     /** The player looks at a block. Food shelves have no screen, everything on them is in plain sight. */
     static void see(Minecraft mc, BlockPos pos) {
-        if (FIRMALIFE && CompanionConfig.REMEMBER_CONTAINERS.get() && mc.level.getBlockEntity(pos) instanceof InventoryBlockEntity<?> shelf && FirmalifeBlocks.isShelf(shelf))
+        if (!CompanionConfig.REMEMBER_CONTAINERS.get()) return;
+        if (FIRMALIFE && mc.level.getBlockEntity(pos) instanceof InventoryBlockEntity<?> shelf && FirmalifeBlocks.isShelf(shelf)) {
             store(mc, pos, shelf.getBlockState().getBlock().getName().getString(), contents(shelf));
+            return;
+        }
+        final JsonObject fluids = fluids(mc.level, pos), old = WorldStore.containers().getAsJsonObject(key(mc, pos));
+        if (fluids == null) return;
+        // The items in a barrel stay unknown until it is opened.
+        if (old == null) store(mc, pos, ChatFormatting.stripFormatting(mc.level.getBlockState(pos).getBlock().getName().getString()), List.of());
+        else if (!fluids.equals(old.get("fluids"))) put(key(mc, pos), withFluids(old, fluids));
+    }
+
+    /** What is in a block made to store fluids, null for any other block. Machines use up what is in them, so they do not count. */
+    private static @Nullable JsonObject fluids(Level level, BlockPos pos) {
+        final JsonObject out = new JsonObject();
+        if (level.getBlockEntity(pos) instanceof BarrelBlockEntity barrel) {
+            barrel.getCapability(ForgeCapabilities.FLUID_HANDLER).ifPresent(tank -> {
+                for (int i = 0; i < tank.getTanks(); i++) add(out, tank.getFluidInTank(i), tank.getFluidInTank(i).getAmount());
+            });
+            return out;
+        }
+        final MetaMachine machine = MetaMachine.getMachine(level, pos);
+        if (machine instanceof DrumMachine drum) add(out, drum.getStored(), drum.getStored().getAmount());
+        else if (machine instanceof QuantumTankMachine tank) add(out, tank.getStored(), tank.getStoredAmount());
+        else return null;
+        return out;
+    }
+
+    /** Fluids with extra data, such as potions, cannot be told apart by id. */
+    private static void add(JsonObject fluids, FluidStack fluid, long amount) {
+        if (!fluid.isEmpty() && !fluid.hasTag() && amount > 0) fluids.addProperty(ForgeRegistries.FLUIDS.getKey(fluid.getFluid()).toString(), amount);
+    }
+
+    private static @Nullable JsonObject withFluids(JsonObject container, @Nullable JsonObject fluids) {
+        final boolean noItems = container.getAsJsonObject("items").size() == 0;
+        if (fluids == null && noItems) return null;
+        final JsonObject copy = container.deepCopy();
+        copy.remove("fluids");
+        if (fluids != null) copy.add("fluids", fluids);
+        if (noItems) copy.addProperty("seen", System.currentTimeMillis());
+        return copy;
+    }
+
+    /** Tanks fill and drain by themselves. Known ones are read again while they are loaded. */
+    static void refreshFluids(Minecraft mc) {
+        if (!CompanionConfig.REMEMBER_CONTAINERS.get()) return;
+        final String dim = mc.level.dimension().location().toString();
+        final JsonObject all = new JsonObject();
+        boolean changed = false;
+        for (var e : WorldStore.containers().entrySet()) {
+            JsonObject c = e.getValue().getAsJsonObject();
+            final BlockPos pos = new BlockPos(c.get("x").getAsInt(), c.get("y").getAsInt(), c.get("z").getAsInt());
+            // A block that is gone is up to prune().
+            if (c.has("fluids") && c.get("dim").getAsString().equals(dim) && mc.level.isLoaded(pos) && mc.level.getBlockEntity(pos) != null) {
+                final JsonObject fluids = fluids(mc.level, pos);
+                if (!c.get("fluids").equals(fluids)) {
+                    c = withFluids(c, fluids);
+                    changed = true;
+                }
+            }
+            if (c != null) all.add(e.getKey(), c);
+        }
+        if (changed) WorldStore.setContainers(all);
     }
 
     /**
@@ -120,11 +191,12 @@ public final class ContainerMemory {
     }
 
     private static void store(Minecraft mc, BlockPos watching, String name, List<ItemStack> stacks) {
-        final String key = mc.level.dimension().location() + "|" + watching.getX() + "," + watching.getY() + "," + watching.getZ();
+        final String key = key(mc, watching);
         final JsonObject items = count(stacks);
         final JsonArray food = FoodReader.read(stacks);
-        final JsonObject old = WorldStore.containers();
-        if (old.has(key) ? old.getAsJsonObject(key).get("items").equals(items) && food.equals(old.getAsJsonObject(key).get("food")) : items.size() == 0) return;
+        final JsonObject fluids = fluids(mc.level, watching), old = WorldStore.containers().getAsJsonObject(key);
+        final boolean nothing = items.size() == 0 && fluids == null;
+        if (old == null ? nothing : old.get("items").equals(items) && food.equals(old.get("food")) && Objects.equals(fluids, old.get("fluids"))) return;
 
         final JsonObject entry = new JsonObject();
         entry.addProperty("name", name);
@@ -135,7 +207,12 @@ public final class ContainerMemory {
         entry.addProperty("seen", System.currentTimeMillis());
         entry.add("items", items);
         entry.add("food", food);
-        put(key, items.size() == 0 ? null : entry);
+        if (fluids != null) entry.add("fluids", fluids);
+        put(key, nothing ? null : entry);
+    }
+
+    private static String key(Minecraft mc, BlockPos pos) {
+        return mc.level.dimension().location() + "|" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
     }
 
     /** Forgets containers whose block is gone, checked only in loaded chunks near the player. */

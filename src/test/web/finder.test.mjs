@@ -40,6 +40,9 @@ test('tier, circuits, fluids and stations', () => {
   assert.ok(!find({ 'm:pine_board': 1 }, 1).has(gadget));
   assert.equal(find({ 'm:pine_board': 1 }, 2).get(gadget).made, 1);
   assert.equal(find({ 'm:oak_board': 1 }).get(glued).missing.ref, glue);
+  assert.equal(find({ 'm:oak_board': 1, 'm:glue': 100 }).get(glued).missing.ref, glue, 'an item with the same id is no fluid');
+  assert.equal(find({ 'm:oak_board': 1, 'fluid|m:glue': 30 }).get(glued).missing.amount, 70);
+  assert.equal(find({ 'm:oak_board': 9, 'fluid|m:glue': 250 }).get(glued).made, 2);
   assert.ok(!find({ 'm:oak_board': 1 }, 0).has(glued));
   assert.deepEqual(find({ 'm:bar': 2 }).get(blade).unseen, [anvil]);
 });

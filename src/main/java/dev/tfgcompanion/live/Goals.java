@@ -17,13 +17,15 @@ import java.util.TreeSet;
  * <li>"steps": [{"id", "name", "root"?, "base"?, "made"?, "in"?: [[step index, amount per batch]],
  *     "fluid"?, "special"?}], a crafting plan with
  *     the finished items first. Steps without "in" are raw materials. "base" is what the player had when pinning.
- *     Fluids cannot be seen, and special items (a filled mold) look like plain ones by id, so neither counts as owned.
+ *     Special items (a filled mold) look like plain ones by id, so they never count as owned.
  * </ul>
  * Every change returns a new object, so web threads can read the old one meanwhile. Free of Minecraft classes.
  */
 public final class Goals {
     /** Shows every goal at once, added up. Goal ids never look like this, see {@link #add}. */
     public static final String ALL = "all";
+    /** Comes before a fluid's id in the stock, because an item can have the same id. */
+    static final String FLUID = "fluid|";
     private static final int MAX_GOALS = 30, MAX_ITEMS = 3000, MAX_TEXT = 20_000;
 
     private Goals() {}
@@ -116,7 +118,8 @@ public final class Goals {
 
     /**
      * What to show: "list" with id, name, plan and progress of each goal, "shown", and for the shown one "items" with
-     * count and have, plus "todo", the parts still to craft, first things first, and "fluids" in mB. With all shown there is no "name", and goals share one stock, so nothing is counted twice.
+     * count and have, plus "todo", the parts still to craft, first things first, and "fluids",
+     * raw materials in mB that are listed apart. With all shown there is no "name", and goals share one stock, so nothing is counted twice.
      */
     public static JsonObject view(JsonObject goals, Map<String, Integer> stock) {
         final JsonArray list = goals.getAsJsonArray("list"), out = new JsonArray();
@@ -148,7 +151,9 @@ public final class Goals {
             final JsonArray last = json(todo), order = new JsonArray();
             for (int i = last.size() - 1; i >= 0; i--) order.add(last.get(i));
             o.add("todo", order);
-            o.add("fluids", json(fluids));
+            final JsonArray tanks = json(fluids);
+            for (JsonElement e : tanks) e.getAsJsonObject().addProperty("fluid", true);
+            o.add("fluids", tanks);
         }
         return o;
     }
@@ -197,7 +202,7 @@ public final class Goals {
             final long wanted = (long) Math.ceil(need[i] + number(step, "root") - 1e-6);
             if (wanted <= 0) continue;
             final boolean fluid = step.has("fluid");
-            final long have = fluid || step.has("special") ? 0 : take(stock, step.get("id").getAsString(), wanted, number(step, "base"));
+            final long have = step.has("special") ? 0 : take(stock, (fluid ? FLUID : "") + step.get("id").getAsString(), wanted, number(step, "base"));
             final JsonArray ids = new JsonArray();
             ids.add(step.get("id"));
             if (!step.has("in")) {

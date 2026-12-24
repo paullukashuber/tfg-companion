@@ -10,12 +10,13 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.ForgeRegistries;
 
-/** Checklist for the goals pinned from the website: what is still missing, counting opened containers too. */
+/** Checklist for the goals pinned from the website: what is still missing, counting opened containers and seen tanks too. */
 public final class GoalHud {
     private static final int MAX_ROWS = 8;
 
@@ -32,7 +33,9 @@ public final class GoalHud {
         final JsonObject goal = LiveState.goal();
         if (goal == null || mc.options.hideGui || mc.options.renderDebug || mc.screen != null || !CompanionConfig.GOAL_HUD.get()) return;
         final Font font = mc.font;
-        final JsonArray rows = goal.getAsJsonArray("items");
+        final JsonArray rows = new JsonArray();
+        rows.addAll(goal.getAsJsonArray("items"));
+        rows.addAll(goal.getAsJsonArray("fluids"));
 
         final String title = font.plainSubstrByWidth(goal.has("name") ? goal.get("name").getAsString() : I18n.get("tfgcompanion.goal.all"), 150);
         int width = font.width(title), missing = 0;
@@ -52,11 +55,12 @@ public final class GoalHud {
             if (done(row)) continue;
             if (drawn++ == MAX_ROWS) break;
             final ResourceLocation id = ResourceLocation.tryParse(row.getAsJsonArray("ids").get(0).getAsString());
-            if (id != null && ForgeRegistries.ITEMS.containsKey(id)) {
+            final Item item = id == null ? null : !row.has("fluid") ? ForgeRegistries.ITEMS.getValue(id) : ForgeRegistries.FLUIDS.containsKey(id) ? ForgeRegistries.FLUIDS.getValue(id).getBucket() : null;
+            if (item != null) {
                 graphics.pose().pushPose();
                 graphics.pose().translate(left, y - 1, 0);
                 graphics.pose().scale(0.625f, 0.625f, 1);
-                graphics.renderItem(new ItemStack(ForgeRegistries.ITEMS.getValue(id)), 0, 0);
+                graphics.renderItem(new ItemStack(item), 0, 0);
                 graphics.pose().popPose();
             }
             graphics.drawString(font, label(row, font), left + 14, y, 0xFFE8E0D0);
@@ -67,6 +71,6 @@ public final class GoalHud {
     }
 
     private static String label(JsonObject row, Font font) {
-        return row.get("have").getAsInt() + "/" + row.get("count").getAsInt() + " " + font.plainSubstrByWidth(row.get("name").getAsString(), 120);
+        return row.get("have").getAsInt() + "/" + row.get("count").getAsInt() + (row.has("fluid") ? " mB " : " ") + font.plainSubstrByWidth(row.get("name").getAsString(), 120);
     }
 }

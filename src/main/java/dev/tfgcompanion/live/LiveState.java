@@ -53,6 +53,8 @@ public final class LiveState {
         if (ticks % 5 == 0) ContainerMemory.tick(mc);
         if (ticks % 100 == 0) ContainerMemory.prune(mc);
         if (ticks % 100 == 50) ContainerMemory.refreshFood(mc);
+        // Seldom, because every change makes the website redraw.
+        if (ticks % 200 == 150) ContainerMemory.refreshFluids(mc);
         // Not before the server has sent its calendar.
         if (ticks > 40 && ticks % 10 == 5) TimerWatch.tick(mc, 10);
         if (ticks % 200 == 0) WorldStore.save();
@@ -152,7 +154,11 @@ public final class LiveState {
         }
         final Map<String, Integer> stock = new HashMap<>(counts);
         for (var c : WorldStore.containers().entrySet()) {
-            for (var e : c.getValue().getAsJsonObject().getAsJsonObject("items").entrySet()) stock.merge(e.getKey(), e.getValue().getAsInt(), Integer::sum);
+            final JsonObject container = c.getValue().getAsJsonObject();
+            for (var e : container.getAsJsonObject("items").entrySet()) stock.merge(e.getKey(), e.getValue().getAsInt(), Integer::sum);
+            // Super tanks hold more than an int.
+            if (container.has("fluids")) for (var e : container.getAsJsonObject("fluids").entrySet())
+                stock.put(Goals.FLUID + e.getKey(), (int) Math.min(Integer.MAX_VALUE, stock.getOrDefault(Goals.FLUID + e.getKey(), 0) + e.getValue().getAsLong()));
         }
         final JsonObject goals = Goals.view(WorldStore.goals(), stock);
         goal = goals.has("items") ? goals : null;

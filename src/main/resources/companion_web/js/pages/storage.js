@@ -1,8 +1,9 @@
-import { db, fmt, h, live, nameOf, onLive, slot } from '../data.js';
+import { fluidKey, fmt, h, live, nameOf, onLive, slot, stackOf } from '../data.js';
 import { duration, foodList, isRotten, harms, isUrgent, traitText, undated } from '../keep.js';
 
-const stackOf = id => db.byId.get(id)?.[0] ?? -1;
-export const itemName = id => { const s = stackOf(id); return s >= 0 ? nameOf(s) : id; };
+export const itemName = key => { const s = stackOf(key); return s >= 0 ? nameOf(s) : key.replace(fluidKey(''), ''); };
+const isFluidKey = key => key.startsWith(fluidKey(''));
+const count = (key, n) => `${fmt(n)}${isFluidKey(key) ? ' mB' : ''}`;
 const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
 
@@ -12,15 +13,16 @@ export default function (root, args) {
   const places = () => {
     const s = live.state;
     return [{ name: 'On you', where: '', items: Object.entries(s.inventory || {}) },
-      ...Object.values(s.containers || {}).map(c => ({ name: c.name, where: `${c.x}, ${c.y}, ${c.z}${c.dim === s.dim ? '' : ` in ${c.dim.split(':').pop().replace(/_/g, ' ')}`}, seen ${ago(c.seen)}`, items: Object.entries(c.items), far: c.dim === s.dim ? Math.hypot(c.x - s.x, c.y - s.y, c.z - s.z) : Infinity })).sort((a, b) => a.far - b.far)];
+      ...Object.values(s.containers || {}).map(c => ({ name: c.name, where: `${c.x}, ${c.y}, ${c.z}${c.dim === s.dim ? '' : ` in ${c.dim.split(':').pop().replace(/_/g, ' ')}`}, seen ${ago(c.seen)}`, items: [...Object.entries(c.items), ...Object.entries(c.fluids || {}).map(([id, n]) => [fluidKey(id), n])], far: c.dim === s.dim ? Math.hypot(c.x - s.x, c.y - s.y, c.z - s.z) : Infinity })).filter(p => p.items.length).sort((a, b) => a.far - b.far)];
   };
   /** One container as a grid of slots. The line below names the item under the pointer or focus. */
   const chest = p => {
-    const total = p.items.reduce((n, [, k]) => n + k, 0), rest = p.items.length ? `${plural(p.items.length, 'kind', 'kinds')}, ${plural(total, 'item', 'items')}` : 'Empty';
+    const solid = p.items.filter(([id]) => !isFluidKey(id)), total = solid.reduce((n, [, k]) => n + k, 0);
+    const rest = [solid.length ? `${plural(solid.length, 'kind', 'kinds')}, ${plural(total, 'item', 'items')}` : '', ...p.items.filter(([id]) => isFluidKey(id)).map(([id, n]) => `${count(id, n)} ${itemName(id)}`)].filter(Boolean).join(', ') || 'Empty';
     const cap = h('p', { className: 'cap' }, rest);
     const say = text => () => { cap.textContent = text; };
     return h('section', { className: 'chest' }, h('div', { className: 'head' }, h('h2', null, p.name), h('span', { className: 'muted' }, p.where)),
-      h('div', { className: 'slots' }, p.items.sort((a, b) => b[1] - a[1]).map(([id, n]) => { const text = `${itemName(id)}, ${fmt(n)}`; return slot(stackOf(id), n, 32, { 'aria-label': `${text}. Show everywhere`, onclick: () => { query = input.value = itemName(id); draw(); input.focus(); }, onmouseenter: say(text), onfocus: say(text), onmouseleave: say(rest), onblur: say(rest) }); })), cap);
+      h('div', { className: 'slots' }, p.items.sort((a, b) => b[1] - a[1]).map(([id, n]) => { const text = `${itemName(id)}, ${count(id, n)}`; return slot(stackOf(id), n, 32, { 'aria-label': `${text}. Show everywhere`, onclick: () => { query = input.value = itemName(id); draw(); input.focus(); }, onmouseenter: say(text), onfocus: say(text), onmouseleave: say(rest), onblur: say(rest) }); })), cap);
   };
   const drawFood = words => {
     const s = live.state, all = foodList(s), old = undated(s);
@@ -46,12 +48,12 @@ export default function (root, args) {
     if (!live.state.inWorld) { out.replaceChildren(h('p', { className: 'empty' }, 'Join a world to see your items.')); return; }
     const words = query.toLowerCase().split(/\s+/).filter(Boolean), all = places();
     if (view === 'food') return drawFood(words);
-    if (!words.length) { out.replaceChildren(h('div', { className: 'chests' }, all.map(chest)), all.length === 1 ? h('p', { className: 'empty' }, 'Open a chest or barrel once in the game and its contents show up here.') : ''); return; }
+    if (!words.length) { out.replaceChildren(h('div', { className: 'chests' }, all.map(chest)), all.length === 1 ? h('p', { className: 'empty' }, 'Open a chest or barrel once in the game, or look at a drum or tank, and its contents show up here.') : ''); return; }
     const found = new Map();
     for (const p of all) for (const [id, n] of p.items) if (words.every(w => itemName(id).toLowerCase().includes(w) || id.includes(w))) { const e = found.get(id) || { n: 0, at: [] }; e.n += n; e.at.push([p, n]); found.set(id, e); }
     out.replaceChildren(found.size ? h('div', { className: 'rows' }, [...found].sort((a, b) => b[1].n - a[1].n).slice(0, 200).map(([id, e]) => h('div', { style: { gridTemplateColumns: 'minmax(0, 1fr) auto' } },
-      h('div', { className: 'item' }, slot(stackOf(id)), h('span', null, h('b', null, itemName(id)), e.at.map(([p, n]) => h('small', null, `${fmt(n)} ${p.where ? `in ${p.name} at ${p.where}` : 'on you'}`)))), h('b', { style: { fontSize: '1.3rem' } }, fmt(e.n)))))
-      : h('p', { className: 'empty' }, 'Not in anything you have opened so far.'));
+      h('div', { className: 'item' }, slot(stackOf(id)), h('span', null, h('b', null, itemName(id)), e.at.map(([p, n]) => h('small', null, `${count(id, n)} ${p.where ? `in ${p.name} at ${p.where}` : 'on you'}`)))), h('b', { style: { fontSize: '1.3rem' } }, count(id, e.n)))))
+      : h('p', { className: 'empty' }, 'Not in anything you have opened or looked at so far.'));
   };
   const input = h('input', { type: 'search', placeholder: 'Where did I put it?', 'aria-label': 'Search your items', oninput: e => { query = e.target.value; draw(); } });
   const tabs = [['all', 'Everything', '#/storage'], ['food', 'Food', '#/storage/food']].map(([id, name, href]) => h('a', { className: 'btn', href, 'data-id': id }, name));

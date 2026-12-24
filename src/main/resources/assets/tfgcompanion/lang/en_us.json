@@ -10,7 +10,7 @@
   "tfgcompanion.config.anvilGuide": "Anvil guide",
   "tfgcompanion.config.earnAnvilGuide": "Anvil guide: only items forged once",
   "tfgcompanion.config.timerMessages": "Tell me when things are finished",
-  "tfgcompanion.config.rememberContainers": "Remember opened containers",
+  "tfgcompanion.config.rememberContainers": "Remember opened containers and seen tanks",
   "tfgcompanion.config.goalHud": "Goal list on the screen",
   "tfgcompanion.config.hudRight": "Goal list: distance from the right",
   "tfgcompanion.config.hudTopPercent": "Goal list: height in percent",

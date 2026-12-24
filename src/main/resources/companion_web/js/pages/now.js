@@ -1,4 +1,4 @@
-import { db, fmt, h, heatColor, icon, live, needRow, onLive, owned, post, slot, toast } from '../data.js';
+import { db, fluidKey, fmt, h, heatColor, icon, live, needRow, onLive, owned, post, slot, stackOf, toast } from '../data.js';
 import { anvilPanel } from './smithing.js';
 import { verdict } from './crops.js';
 import { itemName } from './storage.js';
@@ -29,7 +29,7 @@ export default function (root) {
 
   const drawGoal = s => {
     const g = s.goals, all = g?.shown === 'all', rows = g?.items || [], current = g?.list.find(x => x.id === g.shown);
-    const missing = rows.filter(r => r.have < r.count).length, fluids = g?.fluids || [], todo = g?.todo || [];
+    const missing = rows.filter(r => r.have < r.count).length, fluids = g?.fluids || [], dry = fluids.some(r => r.have < r.count), todo = g?.todo || [];
     // Redrawing must not throw the keyboard out of the goals.
     const focused = goal.contains(document.activeElement) ? document.activeElement.dataset.goal : undefined;
     goal.replaceChildren(h('section', { className: 'stack', style: { gap: '22px' } },
@@ -38,11 +38,12 @@ export default function (root) {
           [...g.list, { id: 'all', name: 'All together' }].map(x => h('button', { className: 'goal', 'data-goal': x.id, 'aria-pressed': String(x.id === g.shown), onclick: () => post('api/goals', { show: x.id }) }, h('span', null, x.name),
             x.total === undefined ? null : h('small', null, x.done === x.total ? 'all collected' : `${x.done} of ${x.total}`)))) : null,
         h('div', { className: 'head' }, h('div', null, h('h2', { style: { fontSize: '1.7rem' } }, all ? 'All goals together' : current.name),
-          h('p', { className: missing ? 'muted' : 'good' }, missing ? `${missing} of ${rows.length} still missing${all ? '. Nothing you have is counted twice.' : ''}` : todo.length ? fluids.length ? 'All items collected. Check the fluids, then craft it' : 'Everything collected, now craft it' : 'Done')),
+          h('p', { className: missing || dry ? 'muted' : 'good' }, missing ? `${missing} of ${rows.length} still missing${all ? '. Nothing you have is counted twice.' : ''}` : dry ? 'Only fluids are still missing' : todo.length ? 'Everything collected, now craft it' : 'Done')),
         h('div', { className: 'row', style: { gap: '4px' } }, planLink(g, current),
           all ? null : h('button', { className: 'btn quiet', 'data-goal': ' unpin', onclick: async () => { if (await post('api/goals', { remove: current.id })) toast(`${current.name} removed`); } }, 'Unpin'))),
         rows.length ? h('ul', { className: 'needs' }, [...rows].sort((a, b) => (a.have >= a.count) - (b.have >= b.count)).map(r => needRow(db.byId.get(r.ids[0])?.[0] ?? -1, r.name, r.have, r.count))) : null,
-        fluids.length ? h('p', { className: 'muted' }, `Fluids, which the mod cannot count: ${fluids.map(r => `${fmt(r.count)} mB ${r.name}`).join(', ')}`) : null,
+        fluids.length ? h('div', { className: 'stack' }, h('h3', null, 'Fluids'), h('ul', { className: 'needs' }, fluids.map(r => needRow(stackOf(fluidKey(r.ids[0])), r.name, r.have, r.count, n => `${fmt(n)} mB`))),
+          dry ? h('p', { className: 'muted' }, 'Counted in drums, super tanks and barrels you have looked at.') : null) : null,
         todo.length ? h('div', { className: 'stack' }, h('h3', null, 'Still to craft'), h('ol', { className: 'todo' }, todo.slice(0, 12).map(r => h('li', null, icon(db.byId.get(r.ids[0])?.[0] ?? -1, 24), h('span', null, `${fmt(r.count - r.have)} ${r.name}`))), todo.length > 12 ? h('li', { className: 'muted' }, `and ${todo.length - 12} more`) : null)) : null]
         : [h('h2', { style: { fontSize: '1.7rem' } }, 'What are you building?'), h('p', { className: 'lead' }, 'Pin a crafting plan or a structure. What is still missing then shows here and on your screen in the game.'),
           h('div', { className: 'row' }, h('a', { className: 'btn primary', href: '#/structures' }, 'Choose a structure'), h('a', { className: 'btn', href: '#/crafting' }, 'Plan an item'), h('a', { className: 'btn', href: '#/make' }, 'See what I can make'))]));

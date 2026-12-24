@@ -4,7 +4,7 @@ A helper for the Minecraft modpack [TerraFirmaGreg-Modern](https://github.com/Te
 
 ![The Structures page showing the Electric Blast Furnace in 3D, with the list of blocks it needs](docs/structures.webp)
 
-**A guide, not a cheat.** The companion never clicks or crafts for you. It never shows where a vein is, or what is in a container you have not opened. The anvil guide helps with an item only after you have forged it once by yourself.
+**A guide, not a cheat.** The companion never clicks or crafts for you. It never shows where a vein is, or what is in a container you have not opened or a tank you have not looked at. The anvil guide helps with an item only after you have forged it once by yourself.
 
 [Install](#install) · [First steps](#first-steps) · [In the game](#in-the-game) · [The website](#the-website) · [Commands and settings](#commands-and-settings) · [Servers](#servers) · [Privacy](#privacy) · [Known limits](#known-limits) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
@@ -23,7 +23,7 @@ Only you need the mod. Servers and the people you play with do not.
 1. Join a world. The companion now reads recipes, icons and structures from your pack. This takes between 10 seconds and a minute, and you can keep playing. It happens again only when mods or recipes change.
 2. Press **J** to open the website, normally at <http://localhost:25580/>.
 3. Choose something you want to build under **Structures** or **Crafting** and click **Pin as goal**. What is still missing then shows on your screen in the game.
-4. Open your chests once, so that the companion can count what is in them.
+4. Open your chests once and look at your drums and tanks, so that the companion can count what is in them.
 
 ## In the game
 
@@ -32,7 +32,7 @@ Only you need the mod. Servers and the people you play with do not.
 | ![A see-through Electric Blast Furnace standing in the world, with the goal list on the right](docs/outline.jpg) | ![The anvil window with the hit sequence above it](docs/anvil.jpg) |
 | Goal list and structure outline | Anvil guide with the hits, the rating and the spare hits |
 
-- **Goals.** The list shows what is missing for one goal, or for all of them together. It counts your inventory and the containers you have opened. Parts you have already crafted reduce the raw materials.
+- **Goals.** The list shows what is missing for one goal, or for all of them together. It counts your inventory, the containers you have opened, and the fluids in drums, super tanks and barrels you have looked at. Parts you have already crafted reduce the raw materials.
 - **Structure outline.** Click **Show in world** on the website, then right-click a block. The structure appears there as an outline to build into.
 - **Anvil guide.** Above the TFC anvil you see the shortest hit sequence, the button to press next, the rating you will reach and how many extra hits you can still afford. After a wrong hit it finds a new way from where you are.
 - **Timers.** Look at something that is working, and the companion tells you in chat when it is done, wherever you are. It knows sealed barrels, pit kilns, charcoal pits, bloomeries, composters, drying bricks, nest boxes, crops and saplings. From Firmalife it knows drying mats, smoking strings and compost tumblers.
@@ -50,7 +50,7 @@ Only you need the mod. Servers and the people you play with do not.
 | **Metals** | Alloy calculator, forging and melting temperatures, fuels |
 | **Ores** | Which veins hold an ore, at what height and in which rock and biome, and which small rocks give them away |
 | **Crops** | What grows where you are standing |
-| **Storage** | Every container you have opened, with "Where did I put it?" across all of them. The Food view lists what rots first |
+| **Storage** | Every container you have opened and every tank you have looked at, with "Where did I put it?" across all of them. The Food view lists what rots first |
 | **Make now** | What you can make with what you have, and what lacks just one thing |
 | **Production** | Say how many of an item you want per second and see which machines to build, how much power they draw, which generators cover it and what to bring in |
 
@@ -90,7 +90,7 @@ To change the settings, open **Mods** in the game menu, pick TFG Companion and p
 | `earnAnvilGuide` | `true` | Guide only items you have forged once |
 | `goalHud` | `true` | Goal list on the screen |
 | `hudRight`, `hudTopPercent` | `4`, `45` | Its distance from the right edge, and its height in percent of the screen |
-| `rememberContainers` | `true` | Remember what was in containers you opened |
+| `rememberContainers` | `true` | Remember what was in containers you opened and tanks you looked at |
 | `timerMessages` | `true` | Chat messages about finished things |
 | `enabled` | `true` | Run the website |
 | `port` | `25580` | Port of the website. If it is taken, the next nine are tried |
@@ -118,7 +118,7 @@ The companion sends nothing to the internet. The website is reachable only from 
 - The way to the next age follows the pack's quest book, so it knows only what the book has ticked off. It lists some alternatives the book gives, such as panning for copper, until you have finished the step they lead to. Where you skipped a quest that the book still wants, the step names it. The book's path ends at IV.
 - A timer starts only after you have looked at the thing for about a second. [What has a timer](#in-the-game) is listed above. Ovens, pots, firepits and torches have none.
 - What is inside backpacks and lunchboxes is not counted.
-- Fluids are listed in plans but not counted.
+- Fluids are counted only in GregTech drums and super tanks and in TFC barrels, after you have looked at them for about a second. Other tanks, machines, buckets and cells are not counted.
 - Production plans leave out better coils, parallel hatches, batch mode and the extra byproducts of higher tiers. They suggest only the small generators up to HV, because the output of the large ones depends on the rotor or on additives. Fuel for boilers and losses in cables are not included.
 - Playing together was tested in a world opened to LAN. Timers and food have not been tested on a dedicated server, and neither have the timers for smoking strings and compost tumblers at all.
 - The companion is in English only.

@@ -16,7 +16,7 @@ public final class CompanionConfig {
         GOAL_HUD = b.comment("Show the goal pinned from the website on the HUD.").define("goalHud", true);
         HUD_X = b.comment("Goal HUD distance from the right edge, in GUI pixels.").defineInRange("hudRight", 4, 0, 4000);
         HUD_Y = b.comment("Goal HUD vertical position, in percent of the screen height.").defineInRange("hudTopPercent", 45, 0, 95);
-        REMEMBER_CONTAINERS = b.comment("Remember what was in containers you opened, so the website can count it. Stored locally per world.").define("rememberContainers", true);
+        REMEMBER_CONTAINERS = b.comment("Remember what was in containers you opened and tanks you looked at, so the website can count it. Stored locally per world.").define("rememberContainers", true);
         TIMER_MESSAGES = b.comment("Say in chat when something you have looked at is finished: barrels, kilns, charcoal pits, crops and so on. /companion timers on|off switches it in game.").define("timerMessages", true);
         b.pop().push("website");
         WEB_ENABLED = b.comment("Run the local website while the game is open.").define("enabled", true);

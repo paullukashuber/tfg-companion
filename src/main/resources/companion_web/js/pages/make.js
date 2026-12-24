@@ -1,4 +1,4 @@
-import { amount, db, fmt, h, icon, idOf, isFluid, live, membersOf, nameOf, onLive, owned, refName, slot, store } from '../data.js';
+import { amount, db, fmt, h, icon, idOf, isFluid, live, membersOf, nameOf, onLive, owned, refName, slot, stockKey, store } from '../data.js';
 import { byWorth, findMakeable, isDecor, usefulness } from '../finder.js';
 import { TIERS } from '../planner.js';
 import { getPlanner } from '../recipes.js';
@@ -14,7 +14,7 @@ export default function (root) {
   const toggle = (key, text) => h('label', { className: 'inline' }, h('input', { type: 'checkbox', checked: settings[key], onchange: e => { settings[key] = e.target.checked; store.set('make', settings); search(); } }), text);
   root.append(h('div', { className: 'page', style: { gap: '28px' } },
     h('div', { className: 'stack' }, h('h1', null, 'What can I make now?'),
-      h('p', { className: 'lead' }, 'Everything one recipe away from what you carry and what is in the containers you have opened. Machines, anvils and fluids are not visible to the mod, so check those yourself.')),
+      h('p', { className: 'lead' }, 'Everything one recipe away from what you carry, what is in the containers you have opened and what is in the tanks you have looked at. The mod does not check for machines, anvils and water, so do that yourself.')),
     h('div', { className: 'stack', style: { gap: '16px' } },
       h('div', { className: 'row', style: { columnGap: '22px' } }, h('input', { type: 'search', placeholder: 'Search these results', 'aria-label': 'Search these results', style: { flex: '1 1 240px', width: 'auto' }, oninput: e => { query = e.target.value.toLowerCase(); limit = PAGE; draw(); } }), stations,
         h('select', { 'aria-label': 'Your voltage tier', onchange: e => { craft.tier = +e.target.value; store.set('craft', { ...store.get('craft', craft), tier: craft.tier }); search(); } }, TIERS.map((t, i) => h('option', { value: i, selected: i === craft.tier }, i ? `${t} machines` : 'No electricity')))),
@@ -34,7 +34,7 @@ export default function (root) {
   function row(f, ready, want) {
     const [, , inputs, , catalysts] = db.recipes[f.recipe], parts = [];
     for (let i = 0; i < inputs.length; i += 3) parts.push([inputs[i], inputs[i + 1]]);
-    const shownAs = ref => membersOf(ref).find(s => owned(idOf(s), !settings.carried)) ?? membersOf(ref)[0];
+    const shownAs = ref => membersOf(ref).find(s => owned(stockKey(s), !settings.carried)) ?? membersOf(ref)[0];
     const extra = f.unseen.map(refName), have = owned(idOf(f.stack)), made = f.missing ? ready.get(membersOf(f.missing.ref).map(idOf).find(id => ready.has(id))) : null;
     return h('div', null,
       h('div', { className: 'item' }, slot(f.stack), h('span', null, h('a', { href: `#/crafting?t=${encodeURIComponent(idOf(f.stack))}*1` }, nameOf(f.stack)),
@@ -71,6 +71,7 @@ export default function (root) {
       !rest.length && !forGoals.length ? h('p', { className: 'empty' }, query || station ? 'Nothing here matches.' : view === 'ready' ? `Nothing yet. ${lists.almost.length ? 'Look under "One thing missing", or open' : 'Collect something, or open'} your chests once so their contents count.` : 'Nothing is just one ingredient away.') : null].filter(Boolean));
   }
 
+  // shortcut: a change of fluids alone starts no new search, or a filling tank would redraw the list all the time.
   const keyOf = s => JSON.stringify([s.inventory, s.inWorld, settings.carried ? 0 : Object.values(s.containers || {}).map(c => c.items)]);
   let last = keyOf(live.state), lastGoals = '', timer;
   const off = onLive(s => {

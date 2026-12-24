@@ -72,10 +72,17 @@ export async function post(path, body) {
   return false;
 }
 
-/** What the player has of an item id: carried, and in containers they opened. */
-export function owned(id, storage = true) {
-  let n = live.state.inventory?.[id] || 0;
-  if (storage) for (const c of Object.values(live.state.containers || {})) n += c.items[id] || 0;
+/** An item and a fluid can share an id, so stock is counted by key: the id, with a mark in front for fluids. */
+const FLUID = 'fluid|';
+export const fluidKey = id => FLUID + id;
+export const stockKey = stack => (isFluid(stack) ? fluidKey(idOf(stack)) : idOf(stack));
+export const stackOf = key => { const fluid = key.startsWith(FLUID); return db.byId.get(fluid ? key.slice(FLUID.length) : key)?.find(s => isFluid(s) === fluid) ?? -1; };
+
+/** What the player has by stock key: carried, in containers they opened, and in tanks they looked at. */
+export function owned(key, storage = true) {
+  const fluid = key.startsWith(FLUID), id = fluid ? key.slice(FLUID.length) : key;
+  let n = fluid ? 0 : live.state.inventory?.[id] || 0;
+  if (storage) for (const c of Object.values(live.state.containers || {})) n += (fluid ? c.fluids : c.items)?.[id] || 0;
   return n;
 }
 

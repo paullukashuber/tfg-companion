@@ -16,19 +16,19 @@ export const isDecor = (category, id) => DECOR.test(category) || COSMETIC.test(i
 
 /**
  * db as for the planner; stacks may carry a 4th element 1 for a version an id cannot tell apart, such as a filled mold.
- * options: { tier, own(id) }.
+ * options: { tier, own(key) }, where the key is the id, with "fluid|" in front for fluids.
  * Returns [{ stack, recipe, batches, made, missing: null | { ref, amount, effort }, unseen: [ref] }], one per item, best recipe first.
  * `missing` is the only ingredient that is lacking. Items that lack two or more are left out.
  */
 export function findMakeable(db, planner, { tier = 0, own }) {
   const { stacks, lists, recipes, categories } = db;
-  const stock = new Map();
+  const stock = new Map(), keyOf = s => (stacks[s][2] === 1 ? 'fluid|' : '') + stacks[s][0];
   const ownId = id => { let n = stock.get(id); if (n === undefined) stock.set(id, n = own(id)); return n; };
   /** The ids that satisfy an ingredient and are there. A special version never counts when it is asked for by itself. */
   const cache = new Map();
   const options = ref => {
     let ids = cache.get(ref);
-    if (!ids) cache.set(ref, ids = ref >= 0 ? (stacks[ref][3] || !ownId(stacks[ref][0]) ? [] : [stacks[ref][0]]) : [...new Set(lists[-2 - ref][1].map(s => stacks[s][0]))].filter(id => ownId(id) > 0));
+    if (!ids) cache.set(ref, ids = ref >= 0 ? (stacks[ref][3] || !ownId(keyOf(ref)) ? [] : [keyOf(ref)]) : [...new Set(lists[-2 - ref][1].map(keyOf))].filter(id => ownId(id) > 0));
     return ids;
   };
   const first = ref => stacks[ref >= 0 ? ref : lists[-2 - ref][1][0]];
@@ -70,7 +70,8 @@ export function findMakeable(db, planner, { tier = 0, own }) {
       const name = first(ref)[0];
       if (name === SETTING) return;
       if (kept && STATION.test(name)) { unseen.push(ref); return; }
-      if (fluid(ref)) { if (WATER.test(name)) { unseen.push(ref); return; } } else if (options(ref).length) { if (!kept) owns = true; needs.push({ ref, amount, kept }); return; }
+      if (fluid(ref) && WATER.test(name)) { unseen.push(ref); return; }
+      if (options(ref).length) { if (!kept) owns = true; needs.push({ ref, amount, kept }); return; }
       gone++;
       needs.push({ ref, amount, kept });
     };

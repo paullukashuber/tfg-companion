@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- **Fluids count.** Look at a GregTech drum, a super tank or a TFC barrel once, and the companion remembers what is in it. Goals, crafting plans and "Make now" count it, and the goal list in the game shows the fluids still missing.
+- The Storage page shows fluids too, and "Where did I put it?" finds them.
+
 ## 0.6.2
 
 - **New look for the website.** The Now page opens with what is ready to collect. Below it, everything still running and all food about to rot sits on one timeline, so you see what comes next.
