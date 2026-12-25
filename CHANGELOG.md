@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0
+
+- **From production line to goal.** "Plan crafting" on the Production page takes all machines of the line to the Crafting page, where you can pin them as a goal. Large machines come with their controller only. The page links to their structures for the rest.
+
 ## 0.8.0
 
 - **Machine alerts.** Look at a GregTech machine and type `/companion watch`, or set a key for it. The companion tells you in chat when the machine has not worked for 30 seconds, and why if the machine says so. The Now page lists the machines you watch.

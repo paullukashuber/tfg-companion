@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generators, machineFor, Planner, overclock, tierOf } from '../../../src/main/resources/companion_web/js/planner.js';
+import { generators, machineFor, machinesOf, Planner, overclock, tierOf } from '../../../src/main/resources/companion_web/js/planner.js';
 
 const cats = ['minecraft:crafting', 'gtceu:assembler', 'gtceu:macerator_recycling'].map(id => ({ id }));
 const T = { machine: 0, plate: 1, ingot: 2, log: 3, planks: 4, hammer: 5, block: 6, byproduct: 7, a: 8, b: 9 };
@@ -136,6 +136,12 @@ test('names the machine of the tier, or the multiblock itself', () => {
   assert.equal(machineFor(lineDb.categories[2], undefined, lineDb.stacks), -1);
   const stacks = ['gtceu:hp_steam_oven', 'tfg:lv_food_oven', 'tfg:mv_food_oven'].map(id => [id]), oven = { id: 'gtceu:food_oven', machines: [0, 1, 2] };
   assert.deepEqual([1, 2, 9].map(t => machineFor(oven, t, stacks)), [1, 2, 2]);
+});
+test('what to build for a line adds up per machine and leaves out handwork', () => {
+  const stacks = [['minecraft:crafting_table'], ['gtceu:lv_mixer'], ['gtceu:mv_mixer'], ['tfc:quern']];
+  const categories = [{ id: 'minecraft:crafting', machines: [0] }, { id: 'gtceu:mixer', machines: [1, 2] }, { id: 'tfc:quern', machines: [3] }, { id: 'x:none', machines: [] }];
+  const steps = [{ recipe: 0, untimed: true, machines: 0 }, { recipe: 1, tier: 1, machines: 3 }, { recipe: 1, tier: 1, machines: 2 }, { recipe: 1, tier: 2, machines: 1 }, { recipe: 2, untimed: true, machines: 0 }, { recipe: 3, tier: 1, machines: 4 }];
+  assert.deepEqual([...machinesOf({ steps }, { stacks, categories, recipes: [[0], [1], [2], [3]] })], [[1, 5], [2, 1], [3, 1]]);
 });
 test('a line does not plan with what is cheap only from a bucket', () => {
   // Plastic from monomer, or from a catalyst that is dear unless you count a bucket of it.

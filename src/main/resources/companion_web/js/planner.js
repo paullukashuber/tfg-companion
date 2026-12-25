@@ -316,6 +316,19 @@ export function machineFor(category, tier, stacks) {
   return (tiered.findLast(x => x[1] <= tier) ?? tiered[0])?.[0] ?? machines.find(m => idOf(m).split(':')[1] === path) ?? machines[0] ?? -1;
 }
 
+const HAND = /^minecraft:crafting$|knapping|scraping|sewing|glassworking|artisan|_loot$/;
+/** Whether a step of a line has no machine to build. `machine` comes from machineFor. */
+export const byHand = (step, category, machine) => machine < 0 || !!step.untimed && HAND.test(category.id);
+/** What to build for a line, as a map from machine to number. Without a known time it is one, as at least that is needed. */
+export function machinesOf({ steps }, { recipes, categories, stacks }) {
+  const out = new Map();
+  for (const step of steps) {
+    const category = categories[recipes[step.recipe][0]], machine = machineFor(category, step.tier, stacks);
+    if (!byHand(step, category, machine)) out.set(machine, (out.get(machine) || 0) + Math.max(1, step.machines));
+  }
+  return out;
+}
+
 /** Generators in one block. They burn as many portions at once as fit their voltage, and waste nothing at any tier. */
 const GENERATOR = /^gtceu:(lv|mv|hv)_(steam_turbine|combustion|gas_turbine)$/;
 

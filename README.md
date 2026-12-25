@@ -53,7 +53,7 @@ Only you need the mod. Servers and the people you play with do not.
 | **Crops** | What grows where you are standing |
 | **Storage** | Every container you have opened and every tank you have looked at, with "Where did I put it?" across all of them. The Food view lists what rots first |
 | **Make now** | What you can make with what you have, and what lacks just one thing |
-| **Production** | Say how many of an item you want per second and see which machines to build, how much power they draw, which generators cover it and what to bring in |
+| **Production** | Say how many of an item you want per second and see which machines to build, how much power they draw, which generators cover it and what to bring in. **Plan crafting** turns the machines into a crafting plan you can pin |
 
 Everything is read from your installed pack, so it matches your version. The keys **1** to **9** and **0** switch pages, and **/** jumps to the search.
 

@@ -1,5 +1,5 @@
 import { db, fmt, h, icon, idOf, isFluid, itemSearch, membersOf, nameOf, refName, seconds, slot, store } from '../data.js';
-import { generators, machineFor, TIERS, TOP_TIER, VOLTAGES } from '../planner.js';
+import { byHand, generators, machineFor, machinesOf, TIERS, TOP_TIER, VOLTAGES } from '../planner.js';
 import { category, getPlanner, recipeDialogs } from '../recipes.js';
 
 const UNITS = { s: ['per second', 1], min: ['per minute', 60], h: ['per hour', 3600] };
@@ -10,7 +10,6 @@ export function rateText(perSecond, fluid = false) {
   const [unit, factor] = perSecond >= .1 ? ['s', 1] : perSecond * 60 >= .1 ? ['min', 60] : ['h', 3600], n = perSecond * factor;
   return `${n > 0 && n < .01 ? 'under 0.01' : fmt(n >= 100 ? Math.round(n) : Math.round(n * 100) / 100)}${fluid ? ' mB' : ''}/${unit}`;
 }
-const HAND = /^minecraft:crafting$|knapping|scraping|sewing|glassworking|artisan|_loot$/;
 const PLACES = { overworld: 'the Overworld', 'the nether': 'the Beneath', moon: 'the Moon' };
 /** "Only in the Overworld or the Beneath", from the conditions of a fuel. */
 export function placesText(conditions = []) {
@@ -59,7 +58,7 @@ export default function (root, args) {
     const notes = [extra.coil ? `coils for ${fmt(extra.coil)} K` : null, ...(extra.conditions || [])].filter(Boolean);
     return h('div', null,
       h('div', { className: 'item' }, slot(step.stack), h('span', null, nameOf(step.stack), h('small', null, rateText(step.need, isFluid(step.stack))))),
-      step.untimed ? machine < 0 || HAND.test(cat.id) ? h('div', null, 'By hand', h('small', null, `${cat.name}, ${rateText(step.runs)}`))
+      step.untimed ? byHand(step, cat, machine) ? h('div', null, 'By hand', h('small', null, `${cat.name}, ${rateText(step.runs)}`))
         : h('div', { className: 'item' }, icon(machine), h('span', null, nameOf(machine), h('small', null, `${rateText(step.runs)}, time not known`)))
         : h('div', { className: 'item' }, icon(machine), h('span', null, h('b', null, times(step.machines)), ' ', machine < 0 ? cat.name : nameOf(machine),
           h('small', null, `${Math.max(1, Math.round(step.exact / step.machines * 100))} % busy, ${seconds(step.ticks)} each`),
@@ -85,7 +84,10 @@ export default function (root, args) {
       h('label', { className: 'inline' }, isFluid(target) ? 'mB' : 'Amount', h('input', { type: 'number', min: 0, step: 'any', value: +(perSecond * factor).toPrecision(6), onchange: e => { const n = +e.target.value; if (n > 0) go(target, Math.min(n / factor, 1e6)); else e.target.value = +(perSecond * factor).toPrecision(6); } })),
       h('select', { 'aria-label': 'Time unit', onchange: e => change({ unit: e.target.value }) }, Object.entries(UNITS).map(([k, [name]]) => h('option', { value: k, selected: k === settings.unit }, name)))));
     const total = line.steps.reduce((n, s) => n + s.machines, 0), untimed = line.steps.some(s => s.untimed);
-    steps.replaceChildren(h('h2', null, line.steps.length ? `${fmt(total)} ${total === 1 ? 'machine' : 'machines'}` : 'Nothing makes this'),
+    const build = [...machinesOf(line, db)], large = build.map(([s]) => db.structures.find(x => x.id === idOf(s))).filter(Boolean);
+    steps.replaceChildren(h('div', { className: 'head' }, h('h2', null, line.steps.length ? `${fmt(total)} ${total === 1 ? 'machine' : 'machines'}` : 'Nothing makes this'),
+      build.length ? h('a', { className: 'btn', href: `#/crafting?t=${build.map(([s, n]) => `${encodeURIComponent(idOf(s))}*${n}`).join(',')}&n=${encodeURIComponent(`the ${nameOf(target)} line`)}` }, 'Plan crafting') : null),
+      large.length ? h('p', { className: 'muted' }, 'The crafting plan has only the controller of large machines. Plan their other blocks under Structures: ', large.map((x, i) => [i ? ', ' : '', h('a', { href: `#/structures/${encodeURIComponent(x.id)}` }, x.name)]), '.') : '',
       line.steps.length ? h('div', { className: 'rows line' }, h('div', { className: 'cols' }, ['Makes', 'With', 'Power', ''].map(x => h('span', null, x))), line.steps.map(row)) : h('p', { className: 'muted' }, 'You set it to be brought in, or no recipe leads to it. ', h('button', { className: 'linklike', onclick: () => dialogs.recipe(target) }, 'Choose a recipe')),
       untimed ? h('p', { className: 'muted' }, 'Some steps are done by hand or have no known time, so they are missing from the number of machines. "Change" may offer a recipe that has one.') : '',
       h('div', { style: { maxWidth: '520px', marginTop: '14px' } }, picker));
