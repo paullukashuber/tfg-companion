@@ -45,6 +45,10 @@ export function mealFor(state) {
 /** Finished things first, then by what is done next. */
 export const timerList = state => Object.entries(state.timers || {}).map(([key, t]) => ({ key, ...t })).sort((a, b) => b.ready - a.ready || a.end - b.end);
 
+/** Watched machines, stopped ones first. */
+export const machineList = state => Object.entries(state.machines || {}).map(([key, m]) => ({ key, ...m })).sort((a, b) => (b.state === 'stopped') - (a.state === 'stopped') || a.name.localeCompare(b.name));
+export const machineText = m => ({ running: 'Running', stopped: `Stopped${m.reason ? `: ${m.reason}` : ''}`, off: 'Switched off', idle: 'Has not run yet' })[m.state];
+
 export const remaining = (timer, tick) => (timer.ready ? timer.about ? `Should be ${timer.kind === 'crop' ? 'ripe' : 'ready'}` : 'Ready' : timer.end <= tick ? 'Any time now' : `${timer.about ? 'about ' : ''}${duration(timer.end - tick)}`);
 
 // ---- The timeline. Minutes of play, on a square root scale so that the next few minutes get the most room.

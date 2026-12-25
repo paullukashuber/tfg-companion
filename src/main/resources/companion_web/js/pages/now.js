@@ -2,7 +2,7 @@ import { db, fluidKey, fmt, h, heatColor, icon, live, needRow, onLive, owned, po
 import { anvilPanel } from './smithing.js';
 import { verdict } from './crops.js';
 import { itemName } from './storage.js';
-import { foodList, duration, isRotten, isUrgent, KINDS, mealFor, minutes, placeText, remaining, timeAt, timerList, timeSpan, timeTicks } from '../keep.js';
+import { foodList, duration, isRotten, isUrgent, KINDS, machineList, machineText, mealFor, minutes, placeText, remaining, timeAt, timerList, timeSpan, timeTicks } from '../keep.js';
 
 const FOOD = [['grain', 'Grain'], ['fruit', 'Fruit'], ['vegetables', 'Veg'], ['protein', 'Protein'], ['dairy', 'Dairy']];
 
@@ -17,9 +17,9 @@ function planLink(g, current) {
 }
 
 export default function (root) {
-  const anvil = h('div'), goal = h('div'), place = h('div'), body = h('div'), watch = h('div', { className: 'watch' }), path = h('div');
+  const anvil = h('div'), goal = h('div'), place = h('div'), body = h('div'), watch = h('div', { className: 'watch' }), path = h('div'), machines = h('div');
   const title = h('h1', { className: 'sr' }, 'Now');
-  root.append(h('div', { className: 'page' }, anvil, title, watch, h('div', { className: 'split' }, goal, body), path, place));
+  root.append(h('div', { className: 'page' }, anvil, title, watch, machines, h('div', { className: 'split' }, goal, body), path, place));
 
   const drawAnvil = s => {
     const panel = anvilPanel(s);
@@ -103,6 +103,16 @@ export default function (root) {
     for (const el of watch.querySelectorAll('[data-rot]')) say(el, `rots in ${duration(el.dataset.rot - s.tick)}`);
   };
 
+  // ---- Machines picked in the game
+  const drawMachines = s => {
+    const list = s.inWorld ? machineList(s) : [], focused = machines.contains(document.activeElement);
+    machines.hidden = !list.length;
+    machines.replaceChildren(h('section', { className: 'stack' }, h('h2', null, 'Machines you watch'), h('ul', { className: 'needs' }, list.map(m => h('li', { className: 'watchrow' }, slot(stack(m.item)),
+      h('span', { className: 'grow' }, h('b', null, m.name), h('small', null, h('span', { className: m.state === 'stopped' ? 'bad' : '' }, machineText(m)), `, ${placeText(m, s.dim)}`)),
+      h('button', { className: 'btn quiet', 'aria-label': `Stop watching ${m.name} at ${placeText(m, s.dim)}`, onclick: () => post('api/machines', { remove: m.key }) }, 'Stop watching'))))));
+    if (focused) machines.querySelector('button')?.focus();
+  };
+
   // ---- The way to the next age, from the pack's quest book
   let allSteps = false;
   const has = t => t.done || t.ids?.reduce((n, id) => n + owned(id), 0) >= t.n;
@@ -162,6 +172,7 @@ export default function (root) {
     [drawAnvil, s => [s.anvil, s.earnGuide]],
     [drawGoal, s => [s.goals, s.inWorld]],
     [drawWatch, s => [s.inWorld, s.dim, s.timers, s.inWorld && rotting(s)]],
+    [drawMachines, s => [s.inWorld, s.dim, s.machines]],
     [drawPath, s => [s.inWorld, s.path, s.path?.steps.map(x => x.tasks.map(has))]],
     [drawAround, s => [live.connected, s.inWorld, tenth(s.temperature), tenth(s.avgTemperature), s.hydration, Math.round(s.rainfall), s.food, s.thirst, s.nutrition, s.held && [s.held.id, Math.round(s.held.temperature)], mealFor(s)]],
   ].map(([draw, shows]) => ({ draw, shows, last: null }));

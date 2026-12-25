@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- **Machine alerts.** Look at a GregTech machine and type `/companion watch`, or set a key for it. The companion tells you in chat when the machine has not worked for 30 seconds, and why if the machine says so. The Now page lists the machines you watch.
+
 ## 0.7.0
 
 - **Fluids count.** Look at a GregTech drum, a super tank or a TFC barrel once, and the companion remembers what is in it. Goals, crafting plans and "Make now" count it, and the goal list in the game shows the fluids still missing.

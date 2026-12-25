@@ -6,6 +6,7 @@ import dev.tfgcompanion.hud.GoalHud;
 import dev.tfgcompanion.live.ContainerMemory;
 import dev.tfgcompanion.live.Goals;
 import dev.tfgcompanion.live.LiveState;
+import dev.tfgcompanion.live.MachineWatch;
 import dev.tfgcompanion.live.TimerWatch;
 import dev.tfgcompanion.live.WorldStore;
 import dev.tfgcompanion.smith.AnvilGuide;
@@ -33,13 +34,14 @@ public final class CompanionClient {
     private static final KeyMapping OPEN_SITE = new KeyMapping("key.tfgcompanion.open", InputConstants.KEY_J, "key.categories.tfgcompanion");
     // Unbound on purpose: the pack has hardly a free key left, and most players will switch on the website.
     private static final KeyMapping NEXT_GOAL = new KeyMapping("key.tfgcompanion.next_goal", InputConstants.UNKNOWN.getValue(), "key.categories.tfgcompanion");
+    private static final KeyMapping WATCH = new KeyMapping("key.tfgcompanion.watch", InputConstants.UNKNOWN.getValue(), "key.categories.tfgcompanion");
     private static boolean greeted;
 
     static void init() {
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, CompanionConfig.SPEC);
         ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class, () -> new ConfigScreenHandler.ConfigScreenFactory((mc, parent) -> new SettingsScreen(parent)));
         final IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
-        modBus.addListener((RegisterKeyMappingsEvent e) -> { e.register(OPEN_SITE); e.register(NEXT_GOAL); });
+        modBus.addListener((RegisterKeyMappingsEvent e) -> { e.register(OPEN_SITE); e.register(NEXT_GOAL); e.register(WATCH); });
         modBus.addListener((FMLClientSetupEvent e) -> WebServer.start());
 
         final IEventBus bus = MinecraftForge.EVENT_BUS;
@@ -63,6 +65,7 @@ public final class CompanionClient {
         }
         while (OPEN_SITE.consumeClick()) openSite();
         while (NEXT_GOAL.consumeClick()) WorldStore.setGoals(Goals.next(WorldStore.goals()));
+        while (WATCH.consumeClick()) MachineWatch.toggle(mc);
         LiveState.tick(mc);
     }
 
@@ -82,6 +85,7 @@ public final class CompanionClient {
                 .then(Commands.literal("timers")
                         .then(Commands.literal("on").executes(c -> timers(true)))
                         .then(Commands.literal("off").executes(c -> timers(false))))
+                .then(Commands.literal("watch").executes(c -> { MachineWatch.toggle(Minecraft.getInstance()); return 1; }))
                 .then(Commands.literal("cleargoal").executes(c -> { WorldStore.setGoals(Goals.empty()); return 1; })));
     }
 

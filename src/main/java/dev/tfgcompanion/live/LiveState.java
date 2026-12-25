@@ -57,6 +57,7 @@ public final class LiveState {
         if (ticks % 200 == 150) ContainerMemory.refreshFluids(mc);
         // Not before the server has sent its calendar.
         if (ticks > 40 && ticks % 10 == 5) TimerWatch.tick(mc, 10);
+        if (ticks > 40 && ticks % 20 == 15) MachineWatch.tick(mc, 20);
         if (ticks % 200 == 0) WorldStore.save();
         if (QUESTS && ticks % 100 == 60) {
             try {
@@ -119,6 +120,7 @@ public final class LiveState {
         o.add("carriedFood", FoodReader.read(carried));
         o.addProperty("tick", Calendars.CLIENT.getTicks());
         o.add("timers", Timers.view(WorldStore.timers()));
+        o.add("machines", WorldStore.machines());
 
         final ItemStack held = player.getMainHandItem();
         if (!held.isEmpty()) {

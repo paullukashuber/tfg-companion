@@ -16,14 +16,14 @@ import java.nio.file.StandardCopyOption;
 
 /**
  * Small per-world file for what the companion has to remember: the pinned goals, learnt anvil targets, items forged
- * so far, seen containers and running timers.
+ * so far, seen containers, running timers and watched machines.
  * Written on the client thread; the published JSON objects are never mutated afterwards, so web threads can read them.
  */
 public final class WorldStore {
     private static final Gson GSON = new Gson();
     private static @Nullable Path file;
     private static boolean dirty;
-    private static volatile JsonObject goals = Goals.empty(), targets = new JsonObject(), containers = new JsonObject(), forged = new JsonObject(), timers = new JsonObject();
+    private static volatile JsonObject goals = Goals.empty(), targets = new JsonObject(), containers = new JsonObject(), forged = new JsonObject(), timers = new JsonObject(), machines = new JsonObject();
 
     /** Loads the store for the current world if it is not open yet. Returns true the first time. */
     static boolean open(Minecraft mc) {
@@ -44,6 +44,7 @@ public final class WorldStore {
                 if (json.has("forged")) forged = json.getAsJsonObject("forged");
                 if (json.has("containers")) containers = json.getAsJsonObject("containers");
                 if (json.has("timers")) timers = Timers.load(json.getAsJsonObject("timers"));
+                if (json.has("machines")) machines = Machines.load(json.getAsJsonObject("machines"));
             } catch (Exception e) {
                 TfgCompanion.LOG.warn("Ignoring unreadable {}", file, e);
             }
@@ -59,7 +60,9 @@ public final class WorldStore {
         containers = new JsonObject();
         forged = new JsonObject();
         timers = new JsonObject();
+        machines = new JsonObject();
         TimerWatch.reset();
+        MachineWatch.reset();
     }
 
     static void save() {
@@ -71,6 +74,7 @@ public final class WorldStore {
         json.add("containers", containers);
         json.add("forged", forged);
         json.add("timers", timers);
+        json.add("machines", machines);
         try {
             Files.createDirectories(file.getParent());
             final Path temp = file.resolveSibling(file.getFileName() + ".tmp");
@@ -85,6 +89,12 @@ public final class WorldStore {
     public static JsonObject targets() { return targets; }
     public static JsonObject containers() { return containers; }
     public static JsonObject timers() { return timers; }
+    public static JsonObject machines() { return machines; }
+
+    public static void setMachines(JsonObject value) {
+        machines = value;
+        dirty = true;
+    }
 
     public static void setTimers(JsonObject value) {
         if (value == timers) return;

@@ -10,6 +10,7 @@ import dev.tfgcompanion.TfgCompanion;
 import dev.tfgcompanion.export.ExportManager;
 import dev.tfgcompanion.live.Goals;
 import dev.tfgcompanion.live.LiveState;
+import dev.tfgcompanion.live.Machines;
 import dev.tfgcompanion.live.Timers;
 import dev.tfgcompanion.live.WorldStore;
 import net.minecraft.client.Minecraft;
@@ -165,6 +166,15 @@ public final class WebServer {
                 }
                 final String key = body.get("dismiss").getAsString();
                 onClient(mc, () -> { WorldStore.setTimers(Timers.remove(WorldStore.timers(), key)); return true; });
+                json(exchange, "{\"ok\":true}");
+            }
+            case "/api/machines" -> {
+                if (!isText(body, "remove")) {
+                    text(exchange, 400, "remove is required");
+                    return;
+                }
+                final String key = body.get("remove").getAsString();
+                onClient(mc, () -> { WorldStore.setMachines(Machines.remove(WorldStore.machines(), key)); return true; });
                 json(exchange, "{\"ok\":true}");
             }
             case "/api/show" -> {

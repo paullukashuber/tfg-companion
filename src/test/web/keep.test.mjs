@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { duration, foodList, isRotten, isUrgent, mealFor, minutes, remaining, timeAt, timerList, timeSpan, timeTicks, undated } from '../../../src/main/resources/companion_web/js/keep.js';
+import { duration, foodList, isRotten, isUrgent, machineList, machineText, mealFor, minutes, remaining, timeAt, timerList, timeSpan, timeTicks, undated } from '../../../src/main/resources/companion_web/js/keep.js';
 
 const food = (id, rot, nut = [0, 0, 0, 0, 0], hunger = 4) => ({ id, n: 1, rot, nut, hunger });
 test('time reads as game time and play time', () => {
@@ -37,6 +37,11 @@ test('timers', () => {
   assert.equal(remaining(timers.c, 0), 'Ready');
   assert.equal(remaining(timers.b, 600), 'Any time now');
   assert.equal(remaining({ ...timers.b, end: 24000 }, 0), 'about 1 day (20 min)');
+});
+test('stopped machines come first and say why', () => {
+  const list = machineList({ machines: { a: { name: 'A', state: 'running' }, b: { name: 'B', state: 'stopped', reason: 'No power' }, c: { name: 'C', state: 'stopped' } } });
+  assert.deepEqual(list.map(m => `${m.key} ${machineText(m)}`), ['b Stopped: No power', 'c Stopped', 'a Running']);
+  assert.deepEqual(machineList({}), []);
 });
 test('the timeline holds the longest wait and its labels stay apart', () => {
   assert.deepEqual([timeSpan(3), timeSpan(15), timeSpan(126), timeSpan(1e6)], [15, 15, 180, 1e6]);
