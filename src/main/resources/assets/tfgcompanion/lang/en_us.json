@@ -27,6 +27,7 @@
   "tfgcompanion.show.hint": "Showing %s. Right-click a block to place the outline there.",
   "key.tfgcompanion.next_goal": "Show next goal",
   "key.tfgcompanion.watch": "Watch the machine you look at",
+  "key.tfgcompanion.plan": "Plan the item under the mouse",
   "tfgcompanion.goal.all": "All goals together",
   "tfgcompanion.goal.done": "Everything collected",
   "tfgcompanion.anvil.unsolvable": "No way to finish this item",
