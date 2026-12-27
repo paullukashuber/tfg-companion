@@ -3,6 +3,8 @@
   "key.tfgcompanion.open": "Open companion website",
   "tfgcompanion.ready": "Website is running at %s. Press %s to open it.",
   "tfgcompanion.noserver": "The website is not running. Check its settings under Mods, TFG Companion, Config.",
+  "tfgcompanion.store.broken": "The companion's data for this world could not be read completely. The old file is kept as %s.",
+  "tfgcompanion.store.locked": "The companion's data for this world could not be read. To keep the file, nothing is saved until you join again.",
   "tfgcompanion.config": "TFG Companion settings",
   "tfgcompanion.config.ingame": "In the game",
   "tfgcompanion.config.website": "Website",

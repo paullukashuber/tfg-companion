@@ -2,10 +2,12 @@ package dev.tfgcompanion.live;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import dev.tfgcompanion.CompanionClient;
 import dev.tfgcompanion.CompanionConfig;
 import dev.tfgcompanion.TfgCompanion;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.fml.loading.FMLPaths;
 import org.jetbrains.annotations.Nullable;
@@ -13,6 +15,8 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 /**
  * Small per-world file for what the companion has to remember: the pinned goals, learnt anvil targets, items forged
@@ -22,7 +26,8 @@ import java.nio.file.StandardCopyOption;
 public final class WorldStore {
     private static final Gson GSON = new Gson();
     private static @Nullable Path file;
-    private static boolean dirty;
+    /** readOnly: the file could be neither read nor set aside, so saving would destroy it. */
+    private static boolean dirty, readOnly;
     private static volatile JsonObject goals = Goals.empty(), targets = new JsonObject(), containers = new JsonObject(), forged = new JsonObject(), timers = new JsonObject(), machines = new JsonObject();
 
     /** Loads the store for the current world if it is not open yet. Returns true the first time. */
@@ -46,7 +51,10 @@ public final class WorldStore {
                 if (json.has("timers")) timers = Timers.load(json.getAsJsonObject("timers"));
                 if (json.has("machines")) machines = Machines.load(json.getAsJsonObject("machines"));
             } catch (Exception e) {
-                TfgCompanion.LOG.warn("Ignoring unreadable {}", file, e);
+                final String kept = WorldFile.setAside(file, LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")));
+                TfgCompanion.LOG.warn("Could not read {}, {}", file, kept == null ? "nothing will be saved" : "kept as " + kept, e);
+                readOnly = kept == null;
+                CompanionClient.say(readOnly ? Component.translatable("tfgcompanion.store.locked") : Component.translatable("tfgcompanion.store.broken", kept));
             }
         }
         return true;
@@ -55,6 +63,7 @@ public final class WorldStore {
     public static void close() {
         save();
         file = null;
+        dirty = readOnly = false;
         goals = Goals.empty();
         targets = new JsonObject();
         containers = new JsonObject();
@@ -66,7 +75,7 @@ public final class WorldStore {
     }
 
     static void save() {
-        if (file == null || !dirty) return;
+        if (file == null || !dirty || readOnly) return;
         dirty = false;
         final JsonObject json = new JsonObject();
         json.add("goals", goals);
