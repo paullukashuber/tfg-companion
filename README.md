@@ -44,7 +44,7 @@ Only you need the mod. Servers and the people you play with do not.
 
 | Page | What it does |
 | --- | --- |
-| **Now** | What is ready, what is still running and what is about to rot. The machines you watch, your goals, the climate, your nutrients and which food helps most. The way to the next age: what you can do now, and what comes after |
+| **Now** | What is ready, what is still running and what is about to rot. The machines you watch, your goals and which chests hold their parts, the climate, your nutrients and which food helps most. The way to the next age: what you can do now, and what comes after |
 | **Structures** | GregTech multiblocks and structures from the field guide in 3D. Step through the layers, see which hatches fit where, and compare the blocks with what you have |
 | **Crafting** | Crafting tree for any item, with batches and total raw materials. Choose your machine tier, swap recipes or stop at ingots |
 | **Smithing** | Hit sequences for the anvil recipes you have forged once |

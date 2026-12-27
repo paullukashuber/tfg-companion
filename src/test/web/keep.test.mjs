@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { duration, foodList, isRotten, isUrgent, machineList, machineText, mealFor, minutes, remaining, timeAt, timerList, timeSpan, timeTicks, undated } from '../../../src/main/resources/companion_web/js/keep.js';
+import { duration, foodList, isRotten, isUrgent, machineList, machineText, mealFor, minutes, placesOf, remaining, timeAt, timerList, timeSpan, timeTicks, undated } from '../../../src/main/resources/companion_web/js/keep.js';
 
 const food = (id, rot, nut = [0, 0, 0, 0, 0], hunger = 4) => ({ id, n: 1, rot, nut, hunger });
 test('time reads as game time and play time', () => {
@@ -30,6 +30,15 @@ test('the meal fixes the weakest nutrient with edible food', () => {
   assert.deepEqual(meal.foods.map(f => f.id), ['soon', 'late', 'weak']);
   assert.equal(mealFor({ tick: 1 }), null);
   assert.deepEqual(mealFor({ tick: 1, nutrition }).foods, []);
+});
+test('a goal says where to fetch what it counts', () => {
+  const chest = (dim, items, fluids) => ({ dim, items, fluids }), far = chest('m:moon', { a: 50 }), few = chest('m:here', { a: 2 }), many = chest('m:here', { a: 3, b: 4 }), tank = chest('m:here', {}, { a: 900 });
+  const state = { dim: 'm:here', inventory: { a: 5 }, containers: { far, few, tank, many } };
+  assert.deepEqual(placesOf(state, { ids: ['a', 'b'], count: 9, have: 9 }), [{ n: 5, place: null }, { n: 7, place: many }, { n: 2, place: few }, { n: 50, place: far }]);
+  assert.deepEqual(placesOf(state, { ids: ['a'], count: 5, have: 5 }), [{ n: 5, place: null }], 'enough on you');
+  assert.deepEqual(placesOf(state, { ids: ['a'], count: 1000, have: 900, fluid: true }), [{ n: 900, place: tank }], 'a fluid may share its id with an item');
+  assert.deepEqual(placesOf(state, { ids: ['a'], count: 5, have: 0 }), [], 'not counted, such as an empty mold');
+  assert.deepEqual(placesOf({}, { ids: ['a'], count: 5, have: 1 }), []);
 });
 test('timers', () => {
   const timers = { a: { end: 900, ready: false, kind: 'kiln' }, b: { end: 500, ready: false, kind: 'crop', about: true }, c: { end: 950, ready: true, kind: 'barrel' } };

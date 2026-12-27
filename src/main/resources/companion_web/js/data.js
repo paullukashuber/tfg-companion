@@ -117,8 +117,8 @@ export function icon(stack, size = 32) {
 export const slot = (stack, count, size = 32, props) => h(props?.onclick ? 'button' : 'span', { ...props, className: 'slot' }, icon(stack, size), count === undefined ? null : h('span', { className: 'n' }, short(count)));
 const short = n => (n >= 1e6 ? `${Math.floor(n / 1e5) / 10}M` : n >= 1e4 ? `${Math.floor(n / 1000)}k` : String(n));
 
-/** One thing you need, with how much of it you have. */
-export const needRow = (stack, name, have, count, text = fmt) => h('li', { className: 'need' }, slot(stack), h('span', { className: 'name' }, name), h('span', { className: `num${have >= count ? ' good' : ''}` }, live.state.inWorld ? `${fmt(Math.min(have, count))} / ${text(count)}` : text(count)),
+/** One thing you need, with how much of it you have, and maybe lines of text below its name. */
+export const needRow = (stack, name, have, count, text = fmt, notes = []) => h('li', { className: 'need' }, slot(stack), h('span', { className: 'name' }, name, notes.map(n => h('small', null, n))), h('span', { className: `num${have >= count ? ' good' : ''}` }, live.state.inWorld ? `${fmt(Math.min(have, count))} / ${text(count)}` : text(count)),
   h('div', { className: `meter${have >= count ? ' good' : ''}` }, h('i', { style: { width: `${Math.min(1, have / count) * 100}%` } })));
 
 /** TFC's heat colours, from faint red to brilliant white. Below 480 °C metal does not glow. */

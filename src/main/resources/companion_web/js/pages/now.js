@@ -2,7 +2,7 @@ import { db, fluidKey, fmt, h, heatColor, icon, live, needRow, onLive, owned, po
 import { anvilPanel } from './smithing.js';
 import { verdict } from './crops.js';
 import { itemName } from './storage.js';
-import { foodList, duration, isRotten, isUrgent, KINDS, machineList, machineText, mealFor, minutes, placeText, remaining, timeAt, timerList, timeSpan, timeTicks } from '../keep.js';
+import { foodList, duration, isRotten, isUrgent, KINDS, machineList, machineText, mealFor, minutes, placesOf, placeText, remaining, timeAt, timerList, timeSpan, timeTicks } from '../keep.js';
 
 const FOOD = [['grain', 'Grain'], ['fruit', 'Fruit'], ['vegetables', 'Veg'], ['protein', 'Protein'], ['dairy', 'Dairy']];
 
@@ -27,6 +27,12 @@ export default function (root) {
     anvil.hidden = !panel;
   };
 
+  const PLACES = 3;
+  const wherePlaces = (r, s, text = fmt) => {
+    const all = placesOf(s, r), more = all.length - PLACES;
+    return [...all.slice(0, PLACES).map(({ n, place: p }) => `${text(n)} ${p ? `in ${p.name} at ${placeText(p, s.dim)}` : 'on you'}`), ...(more > 0 ? [`and in ${more} more ${more === 1 ? 'place' : 'places'}`] : [])];
+  };
+  const mB = n => `${fmt(n)} mB`;
   const drawGoal = s => {
     const g = s.goals, all = g?.shown === 'all', rows = g?.items || [], current = g?.list.find(x => x.id === g.shown);
     const missing = rows.filter(r => r.have < r.count).length, fluids = g?.fluids || [], dry = fluids.some(r => r.have < r.count), todo = g?.todo || [];
@@ -41,8 +47,8 @@ export default function (root) {
           h('p', { className: missing || dry ? 'muted' : 'good' }, missing ? `${missing} of ${rows.length} still missing${all ? '. Nothing you have is counted twice.' : ''}` : dry ? 'Only fluids are still missing' : todo.length ? 'Everything collected, now craft it' : 'Done')),
         h('div', { className: 'row', style: { gap: '4px' } }, planLink(g, current),
           all ? null : h('button', { className: 'btn quiet', 'data-goal': ' unpin', onclick: async () => { if (await post('api/goals', { remove: current.id })) toast(`${current.name} removed`); } }, 'Unpin'))),
-        rows.length ? h('ul', { className: 'needs' }, [...rows].sort((a, b) => (a.have >= a.count) - (b.have >= b.count)).map(r => needRow(db.byId.get(r.ids[0])?.[0] ?? -1, r.name, r.have, r.count))) : null,
-        fluids.length ? h('div', { className: 'stack' }, h('h3', null, 'Fluids'), h('ul', { className: 'needs' }, fluids.map(r => needRow(stackOf(fluidKey(r.ids[0])), r.name, r.have, r.count, n => `${fmt(n)} mB`))),
+        rows.length ? h('ul', { className: 'needs' }, [...rows].sort((a, b) => (a.have >= a.count) - (b.have >= b.count)).map(r => needRow(db.byId.get(r.ids[0])?.[0] ?? -1, r.name, r.have, r.count, fmt, wherePlaces(r, s)))) : null,
+        fluids.length ? h('div', { className: 'stack' }, h('h3', null, 'Fluids'), h('ul', { className: 'needs' }, fluids.map(r => needRow(stackOf(fluidKey(r.ids[0])), r.name, r.have, r.count, mB, wherePlaces(r, s, mB)))),
           dry ? h('p', { className: 'muted' }, 'Counted in drums, super tanks and barrels you have looked at.') : null) : null,
         todo.length ? h('div', { className: 'stack' }, h('h3', null, 'Still to craft'), h('ol', { className: 'todo' }, todo.slice(0, 12).map(r => h('li', null, icon(db.byId.get(r.ids[0])?.[0] ?? -1, 24), h('span', null, `${fmt(r.count - r.have)} ${r.name}`))), todo.length > 12 ? h('li', { className: 'muted' }, `and ${todo.length - 12} more`) : null)) : null]
         : [h('h2', { style: { fontSize: '1.7rem' } }, 'What are you building?'), h('p', { className: 'lead' }, 'Pin a crafting plan or a structure. What is still missing then shows here and on your screen in the game.'),
@@ -170,7 +176,7 @@ export default function (root) {
   const tenth = n => Math.round(n * 10);
   const parts = [
     [drawAnvil, s => [s.anvil, s.earnGuide]],
-    [drawGoal, s => [s.goals, s.inWorld]],
+    [drawGoal, s => [s.goals, s.inWorld, [...(s.goals?.items || []), ...(s.goals?.fluids || [])].map(r => wherePlaces(r, s))]],
     [drawWatch, s => [s.inWorld, s.dim, s.timers, s.inWorld && rotting(s)]],
     [drawMachines, s => [s.inWorld, s.dim, s.machines]],
     [drawPath, s => [s.inWorld, s.path, s.path?.steps.map(x => x.tasks.map(has))]],

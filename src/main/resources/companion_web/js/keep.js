@@ -65,5 +65,17 @@ export function timeTicks(span) {
 }
 
 export const placeText = (p, dim) => `${p.x}, ${p.y}, ${p.z}${p.dim === dim ? '' : ` in ${p.dim.split(':').pop().replace(/_/g, ' ')}`}`;
+/**
+ * Where to fetch something a goal needs, as [{ n, place }], place null for what is carried. If that is enough, there is
+ * nothing to fetch. Containers in this dimension come first, then the fullest. Not by distance: the list would jump about.
+ */
+export function placesOf(state, { ids, count, have, fluid }) {
+  if (!have) return [];
+  const sum = items => ids.reduce((n, id) => n + (items?.[id] || 0), 0), carried = fluid ? 0 : sum(state.inventory);
+  const on = carried ? [{ n: carried, place: null }] : [];
+  if (carried >= count) return on;
+  return [...on, ...Object.values(state.containers || {}).map(c => ({ n: sum(fluid ? c.fluids : c.items), place: c })).filter(x => x.n)
+    .sort((a, b) => (b.place.dim === state.dim) - (a.place.dim === state.dim) || b.n - a.n)];
+}
 const TRAITS = { preserved: 'in a sealed vessel', cellared: 'in a cellar', shelved: 'on a shelf', hung: 'hanging', burnt_to_a_crisp: 'burnt' };
 export const traitText = traits => (traits || []).map(t => TRAITS[t] || t.replace(/_/g, ' ').replace(/ \d+$/, '')).join(', ');

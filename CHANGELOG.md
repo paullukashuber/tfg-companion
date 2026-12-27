@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0
+
+- **Where your parts are.** The goal on the Now page says where to fetch what you already have, such as "12 in Chest at 10, 64, 20". That works for fluids in tanks too. If you carry enough, it only says so.
+
 ## 0.9.0
 
 - **From production line to goal.** "Plan crafting" on the Production page takes all machines of the line to the Crafting page, where you can pin them as a goal. Large machines come with their controller only. The page links to their structures for the rest.
