@@ -130,6 +130,7 @@ class GoalsTest {
         final JsonObject shared = Goals.add(Goals.empty(), json("{'name':'s','steps':[{'id':'m:x','name':'X','root':1,'made':1,'in':[[1,1],[2,1]]},{'id':'m:bolt','name':'Bolt','made':4,'in':[[3,1]]},{'id':'m:rod','name':'Rod','made':1,'in':[[3,1]]},{'id':'m:ingot','name':'Ingot'}]}"));
         assertEquals("Rod 1/1; Bolt 0/1; X 0/1;", now(shared, Map.of("m:ingot", 1)), "one ingot is promised once");
         assertEquals("Rod 1/1; Bolt 1/1; X 0/1;", now(shared, Map.of("m:ingot", 2)), "a batch of four, but only one is needed");
+        assertEquals("Bolt 3/3;", now(Goals.add(Goals.empty(), json("{'name':'b','steps':[{'id':'m:bolt','name':'Bolt','root':3,'made':4,'in':[[1,1]]},{'id':'m:ingot','name':'Ingot'}]}")), Map.of("m:ingot", 1)), "never more than needed");
         assertEquals("X 0/1;", now(Goals.add(Goals.empty(), json("{'name':'t','steps':[{'id':'m:x','name':'X','root':1,'made':1,'in':[[1,1],[1,1]]},{'id':'m:rod','name':'Rod'}]}")), Map.of("m:rod", 1)), "the same part in two slots");
         assertEquals("P 0/1;", now(Goals.add(Goals.empty(), pour("a")), Map.of("fluid|m:metal", 100)));
         assertEquals("P 1/1;", now(Goals.add(Goals.empty(), pour("a")), Map.of("fluid|m:metal", 144)));

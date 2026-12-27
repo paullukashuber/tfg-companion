@@ -46,6 +46,8 @@ test('a raw material leads to its ores, and only to those', () => {
   for (const item of ['Tin Ingot', 'Tin Dust', 'Small Pile of Tin Dust', 'Liquid Tin']) assert.deepEqual(names(item), ['Tin', 'Cassiterite'], item);
   for (const item of ['Cast Iron Ingot', 'Wrought Iron Ingot', 'Iron Dust']) assert.deepEqual(names(item), ['Hematite'], item);
   assert.deepEqual(names('Rich Raw Lapis'), ['Lapis']);
+  for (const item of ['Refined Tin Ore', 'Crushed Tin Ore', 'Rich Raw Tin']) assert.deepEqual(names(item), ['Tin'], `${item} comes from that ore alone`);
+  assert.deepEqual(names('Rich Raw Iron'), [], 'no other ore gives it');
   assert.deepEqual(names('Smoky Quartz Dust'), ['Smoky Quartz']);
   for (const item of ['Tin Alloy Ingot', 'Red Alloy Ingot', 'Steel Ingot', 'Water', 'Redstone Tri-p-Toluenesulfonate', '']) assert.deepEqual(names(item), [], item);
 });

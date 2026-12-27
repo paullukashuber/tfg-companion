@@ -97,10 +97,12 @@ export function allOres(tfc, stacks) {
 }
 
 const FORMS = /^((small|tiny) pile of |(poor|normal|rich|raw|crushed|purified|refined|liquid|molten|cast|wrought) )+|( (double )?ingot| dust| gem| nugget| ore)$/g;
+/** Pieces of one ore. Tin can come from cassiterite, but raw tin cannot. */
+const PIECE = /^((poor|normal|rich|raw|crushed|purified|refined) )| ore$/;
 /** The ores that give a raw material, by its exact name: a wrong ore is worse than none, so "Tin Alloy Ingot" has none. */
 export function oresGiving(ores, itemName) {
-  const material = itemName.toLowerCase().replace(FORMS, ''), same = o => o.name.toLowerCase() === material;
-  return material ? ores.filter(o => same(o) || givesOf(o.name) === material).sort((a, b) => same(b) - same(a) || b.veins.length - a.veins.length) : [];
+  const item = itemName.toLowerCase(), material = item.replace(FORMS, ''), piece = PIECE.test(item), same = o => o.name.toLowerCase() === material;
+  return material ? ores.filter(o => same(o) || !piece && givesOf(o.name) === material).sort((a, b) => same(b) - same(a) || b.veins.length - a.veins.length) : [];
 }
 
 /** Ores for a search, by the start of a word: "tin" means tin and cassiterite, not platinum. The ore itself comes first. */

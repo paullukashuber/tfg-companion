@@ -3,6 +3,8 @@ package dev.tfgcompanion;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.stack.EmiIngredient;
+import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.screen.RecipeScreen;
 import dev.tfgcompanion.export.ExportManager;
 import dev.tfgcompanion.hud.GoalHud;
 import dev.tfgcompanion.live.ContainerMemory;
@@ -18,6 +20,7 @@ import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.ClickEvent;
@@ -83,9 +86,13 @@ public final class CompanionClient {
     /** Opens the crafting plan of the item under the mouse. Key mappings do not click while a screen is open, so this listens itself. */
     private static void onScreenKey(ScreenEvent.KeyPressed.Pre event) {
         if (!PLAN.isActiveAndMatches(InputConstants.getKey(event.getKeyCode(), event.getScanCode())) || Minecraft.getInstance().level == null) return;
+        // Elsewhere, such as on a sign, EMI still answers for where the mouse was before.
+        if (!(event.getScreen() instanceof AbstractContainerScreen<?> || event.getScreen() instanceof RecipeScreen)) return;
         // shortcut: text fields that are not Minecraft's own go unnoticed, check them too if someone types there with the mouse on an item.
         if (EmiApi.isSearchFocused() || event.getScreen().children().stream().anyMatch(c -> c instanceof EditBox box && box.canConsumeInput())) return;
-        final EmiIngredient hovered = EmiApi.getHoveredStack(true).getStack();
+        // What is inside a recipe has a call of its own.
+        final EmiIngredient inRecipe = event.getScreen() instanceof RecipeScreen recipes ? recipes.getHoveredStack() : EmiStack.EMPTY;
+        final EmiIngredient hovered = inRecipe.isEmpty() ? EmiApi.getHoveredStack(true).getStack() : inRecipe;
         if (hovered.isEmpty()) return;
         openSite("#/crafting?t=" + URLEncoder.encode(hovered.getEmiStacks().get(0).getId().toString(), StandardCharsets.UTF_8) + "*1");
         event.setCanceled(true);
