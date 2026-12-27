@@ -1,9 +1,16 @@
 import { amount, db, fmt, h, icon, idOf, isFluid, live, membersOf, nameOf, needRow, onLive, owned, post, refName, seconds, slot, stockKey, store, toast } from '../data.js';
 import { planSteps, TIERS } from '../planner.js';
 import { category, getPlanner, recipeDialogs } from '../recipes.js';
+import { allOres, oresGiving } from '../veins.js';
 
 /** A filled mold and such, if something makes it: counting by id would take an empty one for it. */
 const isSpecial = stack => !!db.stacks[stack][3] && db.byOutput.has(stack);
+
+/** Links to the ores a raw material comes from, as a note for its row. */
+function oreLinks(stack) {
+  const ores = oresGiving(allOres(db.tfc, db.stacks), nameOf(stack)).slice(0, 3);
+  return ores.length ? [['Ore: ', ores.map((o, i) => [i ? ', ' : null, h('a', { href: `#/ores/${encodeURIComponent(o.name)}` }, o.name)])]] : [];
+}
 
 /** "id*n,id*n" to [[stack, n]]. Ids survive a new export, table indexes do not. */
 function parse(text) {
@@ -97,7 +104,7 @@ export default function (root, args) {
     const order = [...plan.steps];
     side.replaceChildren(...[
       h('section', { className: 'stack' }, h('div', { className: 'head' }, h('h2', null, 'Raw materials'), joint ? null : h('button', { className: 'btn', disabled: !live.state.inWorld, onclick: async () => { if (await post('api/goals', { add: { name: goalName, plan: targets.map(([s, n]) => `${idOf(s)}*${n}`).join(','), steps: steps() } })) toast('Pinned to your goals'); } }, 'Pin as goal')),
-        raw.length ? h('ul', { className: 'list', style: { gap: '14px' } }, raw.map(([s, n]) => { const own = have(s); return needRow(s, nameOf(s), own, n, v => amount(v, s)); }))
+        raw.length ? h('ul', { className: 'list', style: { gap: '14px' } }, raw.map(([s, n]) => { const own = have(s); return needRow(s, nameOf(s), own, n, v => amount(v, s), oreLinks(s)); }))
           : h('p', { className: 'muted' }, 'Nothing, you have everything')),
       plan.eu ? h('section', { className: 'stack' }, h('h2', null, 'Power'), h('p', null, `${fmt(plan.eu)} EU, ${seconds(plan.ticks)} of machine time with ${TIERS[settings.tier]} machines`), targets.length === 1 && settings.tier ? h('p', null, h('a', { href: `#/production?t=${encodeURIComponent(idOf(targets[0][0]))}` }, 'Plan a line that makes this all the time')) : null) : null,
       plan.tools.size ? h('section', { className: 'stack' }, h('h2', null, 'Tools and molds'), h('ul', { className: 'list' }, [...plan.tools].map(([ref]) => h('li', null, icon(membersOf(ref)[0], 24), h('span', { className: 'grow' }, refName(ref)))))) : null,

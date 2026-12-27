@@ -1,4 +1,4 @@
-import { byOre, findOres, readVeins } from './veins.js';
+import { allOres, findOres } from './veins.js';
 import { connect, db, fmt, h, icon, idOf, itemSearch, live, loadData, onLive, store } from './data.js';
 
 const PAGES = [
@@ -14,12 +14,9 @@ const drawNav = () => {
 };
 drawNav();
 
-let ores = null, oresOf = null;
 /** Where to find an ore, for the search. "Copper" should offer the ore and not only things made of it. */
 function oresFor(words) {
-  if (!db.tfc) return [];
-  if (oresOf !== db.tfc) { oresOf = db.tfc; ores = [...byOre(readVeins(db.tfc.veins, s => db.stacks[s]?.[1] ?? '')).values()]; }
-  return findOres(ores, words).slice(0, 4).map(o => ({ stack: o.stack, name: o.name, note: 'Ore, where to find it', go: () => { location.hash = `#/ores/${encodeURIComponent(o.name)}`; } }));
+  return findOres(allOres(db.tfc, db.stacks), words).slice(0, 4).map(o => ({ stack: o.stack, name: o.name, note: 'Ore, where to find it', go: () => { location.hash = `#/ores/${encodeURIComponent(o.name)}`; } }));
 }
 
 const find = itemSearch({

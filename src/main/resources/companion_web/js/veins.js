@@ -89,6 +89,20 @@ export function byOre(veins) {
   return new Map([...ores].sort((a, b) => a[0].localeCompare(b[0])));
 }
 
+let all = [], allFor = null;
+/** Every ore of the pack, worked out once per export. */
+export function allOres(tfc, stacks) {
+  if (allFor !== tfc) { allFor = tfc; all = tfc ? [...byOre(readVeins(tfc.veins, s => stacks[s]?.[1] ?? '')).values()] : []; }
+  return all;
+}
+
+const FORMS = /^((small|tiny) pile of |(poor|normal|rich|raw|crushed|purified|refined|liquid|molten|cast|wrought) )+|( (double )?ingot| dust| gem| nugget| ore)$/g;
+/** The ores that give a raw material, by its exact name: a wrong ore is worse than none, so "Tin Alloy Ingot" has none. */
+export function oresGiving(ores, itemName) {
+  const material = itemName.toLowerCase().replace(FORMS, ''), same = o => o.name.toLowerCase() === material;
+  return material ? ores.filter(o => same(o) || givesOf(o.name) === material).sort((a, b) => same(b) - same(a) || b.veins.length - a.veins.length) : [];
+}
+
 /** Ores for a search, by the start of a word: "tin" means tin and cassiterite, not platinum. The ore itself comes first. */
 export function findOres(ores, words) {
   const starts = (text, w) => text.toLowerCase().split(' ').some(x => x.startsWith(w));

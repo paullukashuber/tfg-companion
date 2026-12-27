@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { byOre, findOres, generating, heightText, mineral, readVeins, signPlaces, volume } from '../../../src/main/resources/companion_web/js/veins.js';
+import { byOre, findOres, generating, heightText, mineral, oresGiving, readVeins, signPlaces, volume } from '../../../src/main/resources/companion_web/js/veins.js';
 
 test('mineral names lose rock, grade, colour and block', () => {
   for (const [name, rocks, want] of [['Granite Copper Ore', ['Raw Granite'], 'Copper'], ['Block of Raw Copper', ['Raw Granite'], 'Copper'], ['Poor Marble Malachite', ['Raw Marble'], 'Malachite'],
@@ -39,4 +39,13 @@ test('surface signs are only promised where they can appear', () => {
 test('size counts for the amount, and height limits cut it off', () => {
   assert.ok(volume({ size: 40, minY: -50, maxY: 50 }) > 10 * volume({ size: 15, minY: -50, maxY: 50 }));
   assert.ok(volume({ size: 40, minY: 0, maxY: 9 }) < volume({ size: 40, minY: -50, maxY: 50 }) / 4);
+});
+test('a raw material leads to its ores, and only to those', () => {
+  const ores = ['Cassiterite', 'Tin', 'Hematite', 'Lapis', 'Redstone', 'Smoky Quartz', 'Quartz', 'Platinum'].map(name => ({ name, veins: [1] }));
+  const names = item => oresGiving(ores, item).map(o => o.name);
+  for (const item of ['Tin Ingot', 'Tin Dust', 'Small Pile of Tin Dust', 'Liquid Tin']) assert.deepEqual(names(item), ['Tin', 'Cassiterite'], item);
+  for (const item of ['Cast Iron Ingot', 'Wrought Iron Ingot', 'Iron Dust']) assert.deepEqual(names(item), ['Hematite'], item);
+  assert.deepEqual(names('Rich Raw Lapis'), ['Lapis']);
+  assert.deepEqual(names('Smoky Quartz Dust'), ['Smoky Quartz']);
+  for (const item of ['Tin Alloy Ingot', 'Red Alloy Ingot', 'Steel Ingot', 'Water', 'Redstone Tri-p-Toluenesulfonate', '']) assert.deepEqual(names(item), [], item);
 });
