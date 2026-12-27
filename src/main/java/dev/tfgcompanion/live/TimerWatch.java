@@ -145,7 +145,7 @@ public final class TimerWatch {
     private static void tell(List<JsonObject> finished) {
         if (finished.size() == 1) {
             final JsonObject t = finished.get(0);
-            CompanionClient.say(Component.translatable("tfgcompanion.timer.done", label(t), t.get("x").getAsLong() + ", " + t.get("y").getAsLong() + ", " + t.get("z").getAsLong()));
+            CompanionClient.alert(Component.translatable("tfgcompanion.timer.done", label(t), t.get("x").getAsLong() + ", " + t.get("y").getAsLong() + ", " + t.get("z").getAsLong()));
             return;
         }
         final MutableComponent names = Component.empty();
@@ -154,7 +154,7 @@ public final class TimerWatch {
             names.append(label(finished.get(i)));
         }
         if (finished.size() > 4) names.append(", …");
-        CompanionClient.say(Component.translatable("tfgcompanion.timer.done.many", finished.size(), names));
+        CompanionClient.alert(Component.translatable("tfgcompanion.timer.done.many", finished.size(), names));
     }
 
     private static MutableComponent label(JsonObject t) {

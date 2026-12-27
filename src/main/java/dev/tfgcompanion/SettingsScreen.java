@@ -26,7 +26,7 @@ import java.util.Set;
 
 /** The Config button in the mod list. Texts and limits come from {@link CompanionConfig}. Nothing changes before Done. */
 final class SettingsScreen extends Screen {
-    private static final List<ConfigValue<?>> INGAME = List.of(CompanionConfig.ANVIL_GUIDE, CompanionConfig.EARN_ANVIL_GUIDE, CompanionConfig.TIMER_MESSAGES,
+    private static final List<ConfigValue<?>> INGAME = List.of(CompanionConfig.ANVIL_GUIDE, CompanionConfig.EARN_ANVIL_GUIDE, CompanionConfig.TIMER_MESSAGES, CompanionConfig.ALERT_SOUND,
             CompanionConfig.REMEMBER_CONTAINERS, CompanionConfig.GOAL_HUD, CompanionConfig.HUD_X, CompanionConfig.HUD_Y);
     private static final List<ConfigValue<?>> WEBSITE = List.of(CompanionConfig.WEB_ENABLED, CompanionConfig.PORT, CompanionConfig.ALLOW_LAN, CompanionConfig.AUTO_EXPORT);
     /** Read once, when the website starts. */

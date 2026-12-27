@@ -5,7 +5,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
 /** Client config, written to config/tfgcompanion-client.toml. */
 public final class CompanionConfig {
     public static final ForgeConfigSpec SPEC;
-    public static final ForgeConfigSpec.BooleanValue ANVIL_GUIDE, EARN_ANVIL_GUIDE, GOAL_HUD, REMEMBER_CONTAINERS, TIMER_MESSAGES, AUTO_EXPORT, WEB_ENABLED, ALLOW_LAN;
+    public static final ForgeConfigSpec.BooleanValue ANVIL_GUIDE, EARN_ANVIL_GUIDE, GOAL_HUD, REMEMBER_CONTAINERS, TIMER_MESSAGES, ALERT_SOUND, AUTO_EXPORT, WEB_ENABLED, ALLOW_LAN;
     public static final ForgeConfigSpec.IntValue PORT, HUD_X, HUD_Y;
 
     static {
@@ -18,6 +18,7 @@ public final class CompanionConfig {
         HUD_Y = b.comment("Goal HUD vertical position, in percent of the screen height.").defineInRange("hudTopPercent", 45, 0, 95);
         REMEMBER_CONTAINERS = b.comment("Remember what was in containers you opened and tanks you looked at, so the website can count it. Stored locally per world.").define("rememberContainers", true);
         TIMER_MESSAGES = b.comment("Say in chat when something you have looked at is finished: barrels, kilns, charcoal pits, crops and so on, or when a machine you watch has stopped. /companion timers on|off switches it in game.").define("timerMessages", true);
+        ALERT_SOUND = b.comment("Play a sound with the messages about finished things and stopped machines.").define("alertSound", true);
         b.pop().push("website");
         WEB_ENABLED = b.comment("Run the local website while the game is open.").define("enabled", true);
         PORT = b.comment("Preferred port. If it is taken, the next nine are tried.").defineInRange("port", 25580, 1024, 65000);

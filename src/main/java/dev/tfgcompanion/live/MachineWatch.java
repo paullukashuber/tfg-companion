@@ -76,12 +76,12 @@ public final class MachineWatch {
         final JsonObject m = stopped.get(0);
         if (stopped.size() == 1) {
             final Component where = Component.translatable("tfgcompanion.machine.stopped", m.get("name").getAsString(), m.get("x").getAsInt() + ", " + m.get("y").getAsInt() + ", " + m.get("z").getAsInt());
-            CompanionClient.say(m.has("reason") ? where.copy().append(". " + m.get("reason").getAsString()) : where);
+            CompanionClient.alert(m.has("reason") ? where.copy().append(". " + m.get("reason").getAsString()) : where);
             return;
         }
         // A power cut stops everything at once.
         final String names = stopped.stream().limit(4).map(x -> x.get("name").getAsString()).collect(Collectors.joining(", "));
-        CompanionClient.say(Component.translatable("tfgcompanion.machine.stopped.many", stopped.size(), stopped.size() > 4 ? names + ", …" : names));
+        CompanionClient.alert(Component.translatable("tfgcompanion.machine.stopped.many", stopped.size(), stopped.size() > 4 ? names + ", …" : names));
     }
 
     private static @Nullable RecipeLogic logic(Level level, BlockPos pos) {
