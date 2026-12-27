@@ -32,6 +32,9 @@ export default function (root) {
     const all = placesOf(s, r), more = all.length - PLACES;
     return [...all.slice(0, PLACES).map(({ n, place: p }) => `${text(n)} ${p ? `in ${p.name} at ${placeText(p, s.dim)}` : 'on you'}`), ...(more > 0 ? [`and in ${more} more ${more === 1 ? 'place' : 'places'}`] : [])];
   };
+  const craftList = (name, parts, note) => (parts.length ? h('div', { className: 'stack' }, h('h3', null, name),
+    h('ol', { className: 'todo' }, parts.slice(0, 12).map(r => h('li', null, icon(db.byId.get(r.ids[0])?.[0] ?? -1, 24), h('span', null, `${r.now < r.count - r.have ? `${fmt(r.now)} of ` : ''}${fmt(r.count - r.have)} ${r.name}`))), parts.length > 12 ? h('li', { className: 'muted' }, `and ${parts.length - 12} more`) : null),
+    note ? h('p', { className: 'muted' }, note) : null) : null);
   const mB = n => `${fmt(n)} mB`;
   const drawGoal = s => {
     const g = s.goals, all = g?.shown === 'all', rows = g?.items || [], current = g?.list.find(x => x.id === g.shown);
@@ -50,7 +53,7 @@ export default function (root) {
         rows.length ? h('ul', { className: 'needs' }, [...rows].sort((a, b) => (a.have >= a.count) - (b.have >= b.count)).map(r => needRow(db.byId.get(r.ids[0])?.[0] ?? -1, r.name, r.have, r.count, fmt, wherePlaces(r, s)))) : null,
         fluids.length ? h('div', { className: 'stack' }, h('h3', null, 'Fluids'), h('ul', { className: 'needs' }, fluids.map(r => needRow(stackOf(fluidKey(r.ids[0])), r.name, r.have, r.count, mB, wherePlaces(r, s, mB)))),
           dry ? h('p', { className: 'muted' }, 'Counted in drums, super tanks and barrels you have looked at.') : null) : null,
-        todo.length ? h('div', { className: 'stack' }, h('h3', null, 'Still to craft'), h('ol', { className: 'todo' }, todo.slice(0, 12).map(r => h('li', null, icon(db.byId.get(r.ids[0])?.[0] ?? -1, 24), h('span', null, `${fmt(r.count - r.have)} ${r.name}`))), todo.length > 12 ? h('li', { className: 'muted' }, `and ${todo.length - 12} more`) : null)) : null]
+        craftList('Craft now', todo.filter(r => r.now), 'Machines, tools and filled molds are not checked.'), craftList('Waiting for parts', todo.filter(r => !r.now))]
         : [h('h2', { style: { fontSize: '1.7rem' } }, 'What are you building?'), h('p', { className: 'lead' }, 'Pin a crafting plan or a structure. What is still missing then shows here and on your screen in the game.'),
           h('div', { className: 'row' }, h('a', { className: 'btn primary', href: '#/structures' }, 'Choose a structure'), h('a', { className: 'btn', href: '#/crafting' }, 'Plan an item'), h('a', { className: 'btn', href: '#/make' }, 'See what I can make'))]));
     if (focused) [...goal.querySelectorAll('[data-goal]')].find(b => b.dataset.goal === focused)?.focus();

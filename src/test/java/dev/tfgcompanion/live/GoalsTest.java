@@ -111,4 +111,29 @@ class GoalsTest {
         assertTrue(Goals.valid(machine("a", 1, 0)));
         for (String bad : new String[]{"{}", "{'name':'x','items':[]}", "{'name':'x','items':[{'ids':[],'name':'y','count':1}]}", "{'name':'x','items':[{'ids':['a'],'name':'y','count':0}]}", "{'name':'x','steps':[{'id':'a','name':'a','root':1,'made':1,'in':[[0,1]]}]}", "{'name':'x','steps':[{'id':'a','name':'a','made':0,'in':[]}]}", "{'name':{},'items':[{'ids':['a'],'name':'y','count':1}]}"}) assertFalse(Goals.valid(json(bad)), bad);
     }
+
+    /** "name now/missing" of every part still to craft. */
+    private static String now(JsonObject goals, Map<String, Integer> stock) {
+        final StringBuilder s = new StringBuilder();
+        for (var e : Goals.view(goals, stock).getAsJsonArray("todo")) {
+            final JsonObject r = e.getAsJsonObject();
+            s.append(r.get("name").getAsString()).append(' ').append(r.has("now") ? r.get("now").getAsInt() : 0).append('/').append(r.get("count").getAsInt() - r.get("have").getAsInt()).append("; ");
+        }
+        return s.toString().trim();
+    }
+
+    @Test
+    void saysWhatCanBeCraftedNow() {
+        final JsonObject g = Goals.add(Goals.empty(), machine("a", 3, 0));
+        assertEquals("Plate 0/6; M 0/3;", now(g, Map.of()));
+        assertEquals("Plate 1/2; M 2/3;", now(g, Map.of("m:plate", 4, "m:ingot", 1)));
+        final JsonObject shared = Goals.add(Goals.empty(), json("{'name':'s','steps':[{'id':'m:x','name':'X','root':1,'made':1,'in':[[1,1],[2,1]]},{'id':'m:bolt','name':'Bolt','made':4,'in':[[3,1]]},{'id':'m:rod','name':'Rod','made':1,'in':[[3,1]]},{'id':'m:ingot','name':'Ingot'}]}"));
+        assertEquals("Rod 1/1; Bolt 0/1; X 0/1;", now(shared, Map.of("m:ingot", 1)), "one ingot is promised once");
+        assertEquals("Rod 1/1; Bolt 1/1; X 0/1;", now(shared, Map.of("m:ingot", 2)), "a batch of four, but only one is needed");
+        assertEquals("X 0/1;", now(Goals.add(Goals.empty(), json("{'name':'t','steps':[{'id':'m:x','name':'X','root':1,'made':1,'in':[[1,1],[1,1]]},{'id':'m:rod','name':'Rod'}]}")), Map.of("m:rod", 1)), "the same part in two slots");
+        assertEquals("P 0/1;", now(Goals.add(Goals.empty(), pour("a")), Map.of("fluid|m:metal", 100)));
+        assertEquals("P 1/1;", now(Goals.add(Goals.empty(), pour("a")), Map.of("fluid|m:metal", 144)));
+        final JsonObject all = Goals.show(Goals.add(Goals.add(Goals.empty(), machine("a", 1, 0)), machine("b", 1, 0)), Goals.ALL);
+        assertTrue(now(all, Map.of("m:ingot", 3)).contains("Plate 3/4;"), "goals share one stock");
+    }
 }

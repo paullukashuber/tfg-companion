@@ -118,7 +118,7 @@ public final class Goals {
 
     /**
      * What to show: "list" with id, name, plan and progress of each goal, "shown", and for the shown one "items" with
-     * count and have, plus "todo", the parts still to craft, first things first, and "fluids",
+     * count and have, plus "todo", the parts still to craft, first things first, with "now", how many the stock allows at once, and "fluids",
      * raw materials in mB that are listed apart. With all shown there is no "name", and goals share one stock, so nothing is counted twice.
      */
     public static JsonObject view(JsonObject goals, Map<String, Integer> stock) {
@@ -161,7 +161,7 @@ public final class Goals {
     private static final class Row {
         final JsonArray ids;
         final String name;
-        long count, have;
+        long count, have, now;
 
         Row(JsonArray ids, String name) {
             this.ids = ids;
@@ -177,6 +177,7 @@ public final class Goals {
             o.addProperty("name", row.name);
             o.addProperty("count", (int) Math.min(Integer.MAX_VALUE, row.count));
             o.addProperty("have", (int) Math.min(Integer.MAX_VALUE, row.have));
+            if (row.now > 0) o.addProperty("now", (int) Math.min(Integer.MAX_VALUE, row.now));
             items.add(o);
         }
         return items;
@@ -196,31 +197,52 @@ public final class Goals {
             return;
         }
         final JsonArray steps = goal.getAsJsonArray("steps");
-        final double[] need = new double[steps.size()];
+        final double[] need = new double[steps.size()], got = new double[need.length], open = new double[need.length];
+        final Row[] parts = new Row[need.length];
         for (int i = 0; i < need.length; i++) {
             final JsonObject step = steps.get(i).getAsJsonObject();
             final long wanted = (long) Math.ceil(need[i] + number(step, "root") - 1e-6);
             if (wanted <= 0) continue;
             final boolean fluid = step.has("fluid");
             final long have = step.has("special") ? 0 : take(stock, (fluid ? FLUID : "") + step.get("id").getAsString(), wanted, number(step, "base"));
+            got[i] = have;
             final JsonArray ids = new JsonArray();
             ids.add(step.get("id"));
             if (!step.has("in")) {
                 add(fluid ? fluids : rows, ids, step.get("name").getAsString(), wanted, have);
                 continue;
             }
-            if (wanted > have && !fluid) add(todo, ids, step.get("name").getAsString(), wanted, have);
+            if (wanted > have && !fluid) parts[i] = add(todo, ids, step.get("name").getAsString(), wanted, have);
+            open[i] = wanted - have;
             final double batches = Math.ceil((wanted - have) / step.get("made").getAsDouble() - 1e-6);
             for (JsonElement e : step.getAsJsonArray("in")) need[e.getAsJsonArray().get(0).getAsInt()] += e.getAsJsonArray().get(1).getAsDouble() * batches;
         }
+        craftable(steps, got, open, parts);
     }
 
-    private static void add(Map<String, Row> rows, JsonArray ids, String name, long count, long have) {
+    /** Works out "now" of each part, those made first coming first. What one of them takes is gone for the next. */
+    private static void craftable(JsonArray steps, double[] got, double[] open, Row[] parts) {
+        for (int i = parts.length - 1; i >= 0; i--) {
+            if (parts[i] == null) continue;
+            final JsonObject step = steps.get(i).getAsJsonObject();
+            final double made = step.get("made").getAsDouble();
+            // The same part can sit in several slots.
+            final Map<Integer, Double> inputs = new HashMap<>();
+            for (JsonElement e : step.getAsJsonArray("in")) inputs.merge(e.getAsJsonArray().get(0).getAsInt(), e.getAsJsonArray().get(1).getAsDouble(), Double::sum);
+            double batches = Math.ceil(open[i] / made - 1e-6);
+            for (var in : inputs.entrySet()) if (in.getValue() > 0) batches = Math.min(batches, Math.floor(got[in.getKey()] / in.getValue() + 1e-6));
+            for (var in : inputs.entrySet()) got[in.getKey()] -= in.getValue() * batches;
+            parts[i].now += (long) Math.min(open[i], Math.floor(batches * made + 1e-6));
+        }
+    }
+
+    private static Row add(Map<String, Row> rows, JsonArray ids, String name, long count, long have) {
         final TreeSet<String> key = new TreeSet<>();
         for (JsonElement id : ids) key.add(id.getAsString());
         final Row row = rows.computeIfAbsent(String.join(",", key), k -> new Row(ids, name));
         row.count += count;
         row.have += have;
+        return row;
     }
 
     /** Takes up to {@code wanted} of an item but leaves {@code keep}. */
