@@ -32,6 +32,29 @@ class ContainerNamesTest {
         assertEquals(chest("Chest"), plain);
     }
 
+    /** A double chest that was opened at both ends, when each half still counted on its own. */
+    @Test
+    void aDoubleChestCountsOnce() {
+        final JsonObject before = JsonParser.parseString("{\"d|1,2,3\":{\"name\":\"Ores\",\"block\":\"Chest\",\"x\":1,\"y\":2,\"z\":3,\"seen\":5,\"items\":{\"tin\":9}},\"d|2,2,3\":{\"name\":\"Chest\",\"x\":2,\"y\":2,\"z\":3,\"seen\":8,\"items\":{\"tin\":4}}}").getAsJsonObject();
+        final JsonObject newer = ContainerNames.join(before, "d|2,2,3", KEY, 1, 2, 3);
+        assertEquals(2, before.size(), "web threads may still read the old one");
+        assertEquals(1, newer.size());
+        assertEquals("{\"tin\":4}", only(newer).get("items").toString(), "what was seen last");
+        assertEquals("Ores", only(newer).get("name").getAsString());
+        assertEquals("Chest", only(newer).get("block").getAsString());
+        assertEquals(1, only(newer).get("x").getAsInt());
+
+        final JsonObject older = ContainerNames.join(before, KEY, "d|2,2,3", 2, 2, 3).getAsJsonObject("d|2,2,3");
+        assertEquals("{\"tin\":4}", older.get("items").toString());
+        assertEquals("Ores", older.get("name").getAsString(), "the name survives from either half");
+
+        before.remove(KEY);
+        final JsonObject moved = ContainerNames.join(before, "d|2,2,3", KEY, 1, 2, 3);
+        assertEquals("{\"tin\":4}", only(moved).get("items").toString());
+        assertEquals(1, only(moved).get("x").getAsInt());
+        assertSame(moved, ContainerNames.join(moved, "d|2,2,3", KEY, 1, 2, 3), "nothing left to do");
+    }
+
     @Test
     void refusesNonsense() {
         final JsonObject containers = new JsonObject();

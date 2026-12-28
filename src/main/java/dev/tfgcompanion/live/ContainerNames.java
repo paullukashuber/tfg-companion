@@ -31,4 +31,19 @@ public final class ContainerNames {
         entry.add("block", entry.get("name"));
         entry.add("name", old.get("name"));
     }
+
+    /** Both halves of a double chest hold the same, so they become one entry at {@code to}: what was seen last, under the own name either had. */
+    static JsonObject join(JsonObject containers, String from, String to, int x, int y, int z) {
+        if (!containers.has(from)) return containers;
+        final JsonObject half = containers.getAsJsonObject(from), home = containers.getAsJsonObject(to), copy = new JsonObject();
+        final boolean newer = home == null || half.get("seen").getAsLong() > home.get("seen").getAsLong();
+        final JsonObject entry = (newer ? half : home).deepCopy(), other = newer ? home : half;
+        if (!entry.has("block")) keep(entry, other);
+        entry.addProperty("x", x);
+        entry.addProperty("y", y);
+        entry.addProperty("z", z);
+        containers.entrySet().forEach(e -> { if (!e.getKey().equals(from)) copy.add(e.getKey(), e.getValue()); });
+        copy.add(to, entry);
+        return copy;
+    }
 }

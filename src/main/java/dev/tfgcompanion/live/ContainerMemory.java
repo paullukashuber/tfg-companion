@@ -19,8 +19,10 @@ import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -190,7 +192,8 @@ public final class ContainerMemory {
         }
     }
 
-    private static void store(Minecraft mc, BlockPos watching, String name, List<ItemStack> stacks) {
+    private static void store(Minecraft mc, BlockPos clicked, String name, List<ItemStack> stacks) {
+        final BlockPos watching = home(mc, clicked);
         final String key = key(mc, watching);
         final JsonObject items = count(stacks);
         final JsonArray food = FoodReader.read(stacks);
@@ -216,15 +219,27 @@ public final class ContainerMemory {
         return mc.level.dimension().location() + "|" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
     }
 
-    /** Forgets containers whose block is gone, checked only in loaded chunks near the player. */
+    /** A double chest is remembered at one of its halves, whichever was clicked. Brings what is known of the other half there. */
+    private static BlockPos home(Minecraft mc, BlockPos pos) {
+        final BlockState state = mc.level.getBlockState(pos);
+        if (!(state.getBlock() instanceof ChestBlock) || state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) return pos;
+        final BlockPos other = pos.relative(ChestBlock.getConnectedDirection(state)), home = pos.compareTo(other) < 0 ? pos : other;
+        final JsonObject joined = ContainerNames.join(WorldStore.containers(), key(mc, home == pos ? other : pos), key(mc, home), home.getX(), home.getY(), home.getZ());
+        if (joined != WorldStore.containers()) WorldStore.setContainers(joined);
+        return home;
+    }
+
+    /** Forgets containers whose block is gone and joins double chests, checked only in loaded chunks near the player. */
     static void prune(Minecraft mc) {
         final String dim = mc.level.dimension().location().toString();
         for (var e : WorldStore.containers().entrySet()) {
             final JsonObject c = e.getValue().getAsJsonObject();
             if (!c.get("dim").getAsString().equals(dim)) continue;
             final BlockPos pos = new BlockPos(c.get("x").getAsInt(), c.get("y").getAsInt(), c.get("z").getAsInt());
-            if (pos.distSqr(mc.player.blockPosition()) < 48 * 48 && mc.level.isLoaded(pos) && mc.level.getBlockEntity(pos) == null) {
-                put(e.getKey(), null);
+            if (pos.distSqr(mc.player.blockPosition()) >= 48 * 48 || !mc.level.isLoaded(pos)) continue;
+            final JsonObject before = WorldStore.containers();
+            if (mc.level.getBlockEntity(pos) == null) put(e.getKey(), null); else home(mc, pos);
+            if (WorldStore.containers() != before) {
                 return; // the map was replaced; the next one goes in the next round
             }
         }

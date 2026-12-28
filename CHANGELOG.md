@@ -9,6 +9,7 @@
 - **Plan the item under the mouse.** Point at an item in your inventory or in EMI and press a key, and its crafting plan opens on the website. Set the key in the controls menu under "TFG Companion".
 - **From raw material to ore.** Raw materials on the Crafting page link to the ores that give them.
 - **Alerts you can hear.** A sound comes with the messages about finished things and stopped machines. You can switch it off in the settings.
+- Double chests count once. Before, opening one at both ends counted its contents twice.
 - If the companion's saved data for a world is damaged, the file is kept and you are told. Before, it was overwritten.
 
 ## 0.10.0
