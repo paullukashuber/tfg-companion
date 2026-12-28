@@ -123,6 +123,16 @@ class GoalsTest {
     }
 
     @Test
+    void namesPartsThatAreAlreadyMade() {
+        final JsonObject g = Goals.add(Goals.empty(), machine("a", 3, 0));
+        assertEquals(0, Goals.view(g, Map.of("m:ingot", 9)).getAsJsonArray("made").size(), "raw materials are listed anyway");
+        final JsonObject plate = Goals.view(g, Map.of("m:plate", 50)).getAsJsonArray("made").get(0).getAsJsonObject();
+        assertEquals("Plate", plate.get("name").getAsString());
+        assertEquals(6, plate.get("have").getAsInt(), "also when none has to be crafted any more");
+        assertEquals(0, Goals.view(g, Map.of("m:m", 1)).getAsJsonArray("made").size(), "what the goal is for stays where it is");
+    }
+
+    @Test
     void saysWhatCanBeCraftedNow() {
         final JsonObject g = Goals.add(Goals.empty(), machine("a", 3, 0));
         assertEquals("Plate 0/6; M 0/3;", now(g, Map.of()));

@@ -53,7 +53,7 @@ main { min-width: 0; min-height: 0; overflow: auto; outline: none; background: v
 .btn.primary { background: var(--text); color: var(--ground); font-weight: 600; } .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--text), var(--ground) 15%); }
 .btn.quiet { background: none; color: var(--muted); padding-inline: 10px; min-height: 36px; } .btn.quiet:hover { color: var(--text); background: var(--slot); }
 .btn[aria-pressed=true], .btn[aria-current] { box-shadow: inset 0 0 0 2px var(--text); font-weight: 600; }
-input[type=search], input[type=number], select { background: var(--bench); border: 1px solid var(--edge); border-radius: var(--radius); padding: 7px 12px; min-height: 40px; max-width: 100%; }
+input[type=search], input[type=text], input[type=number], select { background: var(--bench); border: 1px solid var(--edge); border-radius: var(--radius); padding: 7px 12px; min-height: 40px; max-width: 100%; }
 input[type=search] { width: 100%; } input[type=number] { width: 92px; } input::placeholder { color: var(--muted); opacity: 1; }
 input[type=checkbox], input[type=range] { accent-color: var(--text); } input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
 label.inline { display: inline-flex; gap: 9px; align-items: center; cursor: pointer; }

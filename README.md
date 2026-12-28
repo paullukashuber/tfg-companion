@@ -44,14 +44,14 @@ Only you need the mod. Servers and the people you play with do not.
 
 | Page | What it does |
 | --- | --- |
-| **Now** | What is ready, what is still running and what is about to rot. The machines you watch, your goals, which chests hold their parts and what you can craft now, the climate, your nutrients and which food helps most. The way to the next age: what you can do now, and what comes after |
+| **Now** | What is ready, what is still running and what is about to rot. The machines you watch, your goals, what to fetch from which container and what you can craft now, the climate, your nutrients and which food helps most. The way to the next age: what you can do now, and what comes after |
 | **Structures** | GregTech multiblocks and structures from the field guide in 3D. Step through the layers, see which hatches fit where, and compare the blocks with what you have |
 | **Crafting** | Crafting tree for any item, with batches and total raw materials. Choose your machine tier, swap recipes or stop at ingots. Raw materials link to the ores that give them |
 | **Smithing** | Hit sequences for the anvil recipes you have forged once |
-| **Metals** | Alloy calculator, forging and melting temperatures, fuels |
+| **Metals** | Alloy calculator that knows how many ingots you have, forging and melting temperatures, fuels |
 | **Ores** | Which veins hold an ore, at what height and in which rock and biome, and which small rocks give them away |
 | **Crops** | What grows where you are standing |
-| **Storage** | Every container you have opened and every tank you have looked at, with "Where did I put it?" across all of them. The Food view lists what rots first |
+| **Storage** | Every container you have opened and every tank you have looked at, with "Where did I put it?" across all of them. You can give containers names of your own. The Food view lists what rots first |
 | **Make now** | What you can make with what you have, and what lacks just one thing |
 | **Production** | Say how many of an item you want per second and see which machines to build, how much power they draw, which generators cover it and what to bring in. **Plan crafting** turns the machines into a crafting plan you can pin |
 
@@ -121,6 +121,7 @@ The companion sends nothing to the internet. The website is reachable only from 
 - The way to the next age follows the pack's quest book, so it knows only what the book has ticked off. It lists some alternatives the book gives, such as panning for copper, until you have finished the step they lead to. Where you skipped a quest that the book still wants, the step names it. The book's path ends at IV.
 - A timer starts only after you have looked at the thing for about a second. [What has a timer](#in-the-game) is listed above. Ovens, pots, firepits and torches have none.
 - A watched machine can only be read while its chunk is loaded near you. If it stopped while you were away, you hear about it once you are back. A machine that was switched off, by you or by a cover, is not reported.
+- The alloy calculator counts ingots only, not dusts or ores.
 - "Craft now" does not check for machines, tools and filled molds. A part that needs a fluid you have to make first, such as molten metal, waits until the fluid is in a tank you have looked at.
 - Only metals and minerals under their own name link to an ore. Alloys do not.
 - What is inside backpacks and lunchboxes is not counted.

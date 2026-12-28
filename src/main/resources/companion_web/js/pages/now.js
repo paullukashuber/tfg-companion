@@ -2,7 +2,7 @@ import { db, fluidKey, fmt, h, heatColor, icon, live, needRow, onLive, owned, po
 import { anvilPanel } from './smithing.js';
 import { verdict } from './crops.js';
 import { itemName } from './storage.js';
-import { foodList, duration, isRotten, isUrgent, KINDS, machineList, machineText, mealFor, minutes, placesOf, placeText, remaining, timeAt, timerList, timeSpan, timeTicks } from '../keep.js';
+import { fetchList, foodList, duration, isRotten, isUrgent, KINDS, machineList, machineText, mealFor, minutes, placesOf, placeText, remaining, timeAt, timerList, timeSpan, timeTicks } from '../keep.js';
 
 const FOOD = [['grain', 'Grain'], ['fruit', 'Fruit'], ['vegetables', 'Veg'], ['protein', 'Protein'], ['dairy', 'Dairy']];
 
@@ -32,9 +32,15 @@ export default function (root) {
     const all = placesOf(s, r), more = all.length - PLACES;
     return [...all.slice(0, PLACES).map(({ n, place: p }) => `${text(n)} ${p ? `in ${p.name} at ${placeText(p, s.dim)}` : 'on you'}`), ...(more > 0 ? [`and in ${more} more ${more === 1 ? 'place' : 'places'}`] : [])];
   };
+  const partItem = (id, text) => h('li', null, icon(db.byId.get(id)?.[0] ?? -1, 24), h('span', null, text));
   const craftList = (name, parts, note) => (parts.length ? h('div', { className: 'stack' }, h('h3', null, name),
-    h('ol', { className: 'todo' }, parts.slice(0, 12).map(r => h('li', null, icon(db.byId.get(r.ids[0])?.[0] ?? -1, 24), h('span', null, `${r.now < r.count - r.have ? `${fmt(r.now)} of ` : ''}${fmt(r.count - r.have)} ${r.name}`))), parts.length > 12 ? h('li', { className: 'muted' }, `and ${parts.length - 12} more`) : null),
+    h('ol', { className: 'todo' }, parts.slice(0, 12).map(r => partItem(r.ids[0], `${r.now < r.count - r.have ? `${fmt(r.now)} of ` : ''}${fmt(r.count - r.have)} ${r.name}`)), parts.length > 12 ? h('li', { className: 'muted' }, `and ${parts.length - 12} more`) : null),
     note ? h('p', { className: 'muted' }, note) : null) : null);
+  const STOPS = 8;
+  const toFetch = s => fetchList(s, [...(s.goals?.items || []), ...(s.goals?.made || [])]);
+  const fetchBox = (stops, s) => (stops.length ? h('div', { className: 'stack' }, h('h3', null, 'Fetch from your containers'),
+    stops.slice(0, STOPS).map(({ place: p, parts }) => h('div', null, h('p', null, h('b', null, p.name), h('span', { className: 'muted' }, ` at ${placeText(p, s.dim)}`)), h('ul', { className: 'todo' }, parts.map(x => partItem(x.id, `${fmt(x.n)} ${x.name}`))))),
+    stops.length > STOPS ? h('p', { className: 'muted' }, `and from ${stops.length - STOPS} more`) : null) : null);
   const mB = n => `${fmt(n)} mB`;
   const drawGoal = s => {
     const g = s.goals, all = g?.shown === 'all', rows = g?.items || [], current = g?.list.find(x => x.id === g.shown);
@@ -53,6 +59,7 @@ export default function (root) {
         rows.length ? h('ul', { className: 'needs' }, [...rows].sort((a, b) => (a.have >= a.count) - (b.have >= b.count)).map(r => needRow(db.byId.get(r.ids[0])?.[0] ?? -1, r.name, r.have, r.count, fmt, wherePlaces(r, s)))) : null,
         fluids.length ? h('div', { className: 'stack' }, h('h3', null, 'Fluids'), h('ul', { className: 'needs' }, fluids.map(r => needRow(stackOf(fluidKey(r.ids[0])), r.name, r.have, r.count, mB, wherePlaces(r, s, mB)))),
           dry ? h('p', { className: 'muted' }, 'Counted in drums, super tanks and barrels you have looked at.') : null) : null,
+        fetchBox(toFetch(s), s),
         craftList('Craft now', todo.filter(r => r.now), 'Machines, tools and filled molds are not checked.'), craftList('Waiting for parts', todo.filter(r => !r.now))]
         : [h('h2', { style: { fontSize: '1.7rem' } }, 'What are you building?'), h('p', { className: 'lead' }, 'Pin a crafting plan or a structure. What is still missing then shows here and on your screen in the game.'),
           h('div', { className: 'row' }, h('a', { className: 'btn primary', href: '#/structures' }, 'Choose a structure'), h('a', { className: 'btn', href: '#/crafting' }, 'Plan an item'), h('a', { className: 'btn', href: '#/make' }, 'See what I can make'))]));
@@ -179,7 +186,7 @@ export default function (root) {
   const tenth = n => Math.round(n * 10);
   const parts = [
     [drawAnvil, s => [s.anvil, s.earnGuide]],
-    [drawGoal, s => [s.goals, s.inWorld, [...(s.goals?.items || []), ...(s.goals?.fluids || [])].map(r => wherePlaces(r, s))]],
+    [drawGoal, s => [s.goals, s.inWorld, [...(s.goals?.items || []), ...(s.goals?.fluids || [])].map(r => wherePlaces(r, s)), toFetch(s).map(f => [f.place.name, f.place.x, f.place.y, f.place.z, f.parts])]],
     [drawWatch, s => [s.inWorld, s.dim, s.timers, s.inWorld && rotting(s)]],
     [drawMachines, s => [s.inWorld, s.dim, s.machines]],
     [drawPath, s => [s.inWorld, s.path, s.path?.steps.map(x => x.tasks.map(has))]],

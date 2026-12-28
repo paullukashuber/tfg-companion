@@ -119,7 +119,7 @@ public final class Goals {
     /**
      * What to show: "list" with id, name, plan and progress of each goal, "shown", and for the shown one "items" with
      * count and have, plus "todo", the parts still to craft, first things first, with "now", how many the stock allows at once, and "fluids",
-     * raw materials in mB that are listed apart. With all shown there is no "name", and goals share one stock, so nothing is counted twice.
+     * raw materials in mB that are listed apart, and "made", crafted parts that are already there. With all shown there is no "name", and goals share one stock, so nothing is counted twice.
      */
     public static JsonObject view(JsonObject goals, Map<String, Integer> stock) {
         final JsonArray list = goals.getAsJsonArray("list"), out = new JsonArray();
@@ -128,18 +128,18 @@ public final class Goals {
         o.add("list", out);
         o.addProperty("shown", shown);
         final Map<String, Row> all = new LinkedHashMap<>();
-        final Map<String, Row> todo = new LinkedHashMap<>(), fluids = new LinkedHashMap<>();
+        final Map<String, Row> todo = new LinkedHashMap<>(), fluids = new LinkedHashMap<>(), made = new LinkedHashMap<>();
         final Map<String, Integer> shared = new HashMap<>(stock);
         for (JsonElement e : list) {
             final JsonObject goal = e.getAsJsonObject();
             final Map<String, Row> rows = new LinkedHashMap<>();
-            collect(goal, new HashMap<>(stock), rows, id(goal).equals(shown) ? todo : new HashMap<>(), id(goal).equals(shown) ? fluids : new HashMap<>());
+            collect(goal, new HashMap<>(stock), rows, id(goal).equals(shown) ? todo : new HashMap<>(), id(goal).equals(shown) ? fluids : new HashMap<>(), id(goal).equals(shown) ? made : new HashMap<>());
             final JsonObject entry = new JsonObject();
             for (String key : new String[]{"id", "name", "plan"}) if (goal.has(key)) entry.add(key, goal.get(key));
             entry.addProperty("total", rows.size());
             entry.addProperty("done", rows.values().stream().filter(r -> r.have >= r.count).count());
             out.add(entry);
-            if (shown.equals(ALL)) collect(goal, shared, all, todo, fluids);
+            if (shown.equals(ALL)) collect(goal, shared, all, todo, fluids, made);
             else if (id(goal).equals(shown)) {
                 o.add("name", goal.get("name"));
                 o.add("items", json(rows));
@@ -151,6 +151,7 @@ public final class Goals {
             final JsonArray last = json(todo), order = new JsonArray();
             for (int i = last.size() - 1; i >= 0; i--) order.add(last.get(i));
             o.add("todo", order);
+            o.add("made", json(made));
             final JsonArray tanks = json(fluids);
             for (JsonElement e : tanks) e.getAsJsonObject().addProperty("fluid", true);
             o.add("fluids", tanks);
@@ -184,7 +185,7 @@ public final class Goals {
     }
 
     /** Adds what a goal needs to {@code rows}, what has to be crafted to {@code todo}, and takes what is there out of {@code stock}. */
-    private static void collect(JsonObject goal, Map<String, Integer> stock, Map<String, Row> rows, Map<String, Row> todo, Map<String, Row> fluids) {
+    private static void collect(JsonObject goal, Map<String, Integer> stock, Map<String, Row> rows, Map<String, Row> todo, Map<String, Row> fluids, Map<String, Row> made) {
         if (!goal.has("steps")) {
             for (JsonElement e : goal.getAsJsonArray("items")) {
                 final JsonObject item = e.getAsJsonObject();
@@ -212,6 +213,7 @@ public final class Goals {
                 add(fluid ? fluids : rows, ids, step.get("name").getAsString(), wanted, have);
                 continue;
             }
+            if (have > 0 && !fluid && number(step, "root") == 0) add(made, ids, step.get("name").getAsString(), wanted, have);
             if (wanted > have && !fluid) parts[i] = add(todo, ids, step.get("name").getAsString(), wanted, have);
             open[i] = wanted - have;
             final double batches = Math.ceil((wanted - have) / step.get("made").getAsDouble() - 1e-6);

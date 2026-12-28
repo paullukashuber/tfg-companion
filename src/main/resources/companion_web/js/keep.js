@@ -77,5 +77,26 @@ export function placesOf(state, { ids, count, have, fluid }) {
   return [...on, ...Object.values(state.containers || {}).map(c => ({ n: sum(fluid ? c.fluids : c.items), place: c })).filter(x => x.n)
     .sort((a, b) => (b.place.dim === state.dim) - (a.place.dim === state.dim) || b.n - a.n)];
 }
+/**
+ * One round for all of it: [{ place, parts: [{ id, name, n }] }], leaving out what is carried. The next stop is always the container
+ * with the most kinds still wanted, this dimension first. Not by distance, for the same reason as above.
+ */
+export function fetchList(state, rows) {
+  const want = rows.map(r => ({ ids: r.ids, name: r.name, n: Math.min(r.have, r.count) })), list = [];
+  const take = (r, items) => r.ids.reduce((got, id) => { const n = Math.min(r.n, items[id] || 0); items[id] -= n; r.n -= n; return got + n; }, 0);
+  const carried = { ...state.inventory };
+  for (const r of want) take(r, carried);
+  const places = Object.values(state.containers || {}).map(place => ({ place, items: { ...place.items } }));
+  for (;;) {
+    let best = null;
+    for (const p of places) {
+      const amounts = want.map(r => Math.min(r.n, r.ids.reduce((n, id) => n + (p.items[id] || 0), 0))), kinds = amounts.filter(Boolean).length;
+      const rank = [p.place.dim === state.dim, kinds, amounts.reduce((a, b) => a + b, 0)], ahead = best ? rank.map((x, i) => x - best.rank[i]).find(Boolean) : 1;
+      if (kinds && ahead > 0) best = { ...p, rank };
+    }
+    if (!best) return list;
+    list.push({ place: best.place, parts: want.map(r => ({ id: r.ids[0], name: r.name, n: take(r, best.items) })).filter(p => p.n) });
+  }
+}
 const TRAITS = { preserved: 'in a sealed vessel', cellared: 'in a cellar', shelved: 'on a shelf', hung: 'hanging', burnt_to_a_crisp: 'burnt' };
 export const traitText = traits => (traits || []).map(t => TRAITS[t] || t.replace(/_/g, ' ').replace(/ \d+$/, '')).join(', ');

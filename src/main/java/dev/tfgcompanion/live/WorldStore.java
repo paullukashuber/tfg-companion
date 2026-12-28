@@ -152,7 +152,7 @@ public final class WorldStore {
         return known;
     }
 
-    static void setContainers(JsonObject value) {
+    public static void setContainers(JsonObject value) {
         containers = value;
         dirty = true;
     }

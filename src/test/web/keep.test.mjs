@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { duration, foodList, isRotten, isUrgent, machineList, machineText, mealFor, minutes, placesOf, remaining, timeAt, timerList, timeSpan, timeTicks, undated } from '../../../src/main/resources/companion_web/js/keep.js';
+import { duration, fetchList, foodList, isRotten, isUrgent, machineList, machineText, mealFor, minutes, placesOf, remaining, timeAt, timerList, timeSpan, timeTicks, undated } from '../../../src/main/resources/companion_web/js/keep.js';
 
 const food = (id, rot, nut = [0, 0, 0, 0, 0], hunger = 4) => ({ id, n: 1, rot, nut, hunger });
 test('time reads as game time and play time', () => {
@@ -39,6 +39,16 @@ test('a goal says where to fetch what it counts', () => {
   assert.deepEqual(placesOf(state, { ids: ['a'], count: 1000, have: 900, fluid: true }), [{ n: 900, place: tank }], 'a fluid may share its id with an item');
   assert.deepEqual(placesOf(state, { ids: ['a'], count: 5, have: 0 }), [], 'not counted, such as an empty mold');
   assert.deepEqual(placesOf({}, { ids: ['a'], count: 5, have: 1 }), []);
+});
+test('one round for everything a goal needs', () => {
+  const chest = (dim, items) => ({ dim, items }), tin = chest('m:here', { tin: 60 }), both = chest('m:here', { tin: 10, steel: 8 }), far = chest('m:moon', { tin: 9, steel: 90, hull: 1 });
+  const state = { dim: 'm:here', inventory: { tin: 4 }, containers: { far, tin, both } }, row = (id, count, have) => ({ ids: [id], name: id, count, have });
+  const list = rows => fetchList(state, rows).map(({ place, parts }) => [place, parts.map(p => `${p.n} ${p.name}`).join(', ')]);
+  assert.deepEqual(list([row('tin', 12, 12), row('steel', 5, 5)]), [[both, '8 tin, 5 steel']], 'one chest that has both, not the fullest one for each');
+  assert.deepEqual(list([row('tin', 30, 30), row('steel', 20, 20), row('hull', 3, 1)]), [[both, '10 tin, 8 steel'], [tin, '16 tin'], [far, '12 steel, 1 hull']], 'other dimensions last');
+  assert.deepEqual(list([row('tin', 4, 4), row('steel', 5, 0)]), [], 'on you, and not counted');
+  assert.deepEqual(list([row('tin', 4, 4), { ...row('tin', 3, 3), name: 'more tin' }]), [[tin, '3 more tin']], 'what you carry counts once');
+  assert.deepEqual(fetchList({}, [row('tin', 1, 1)]), []);
 });
 test('timers', () => {
   const timers = { a: { end: 900, ready: false, kind: 'kiln' }, b: { end: 500, ready: false, kind: 'crop', about: true }, c: { end: 950, ready: true, kind: 'barrel' } };

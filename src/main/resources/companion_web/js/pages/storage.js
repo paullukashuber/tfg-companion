@@ -1,4 +1,4 @@
-import { fluidKey, fmt, h, live, nameOf, onLive, slot, stackOf } from '../data.js';
+import { fluidKey, fmt, h, live, nameOf, onLive, post, slot, stackOf } from '../data.js';
 import { duration, foodList, isRotten, harms, isUrgent, traitText, undated } from '../keep.js';
 
 export const itemName = key => { const s = stackOf(key); return s >= 0 ? nameOf(s) : key.replace(fluidKey(''), ''); };
@@ -13,7 +13,21 @@ export default function (root, args) {
   const places = () => {
     const s = live.state;
     return [{ name: 'On you', where: '', items: Object.entries(s.inventory || {}) },
-      ...Object.values(s.containers || {}).map(c => ({ name: c.name, where: `${c.x}, ${c.y}, ${c.z}${c.dim === s.dim ? '' : ` in ${c.dim.split(':').pop().replace(/_/g, ' ')}`}, seen ${ago(c.seen)}`, items: [...Object.entries(c.items), ...Object.entries(c.fluids || {}).map(([id, n]) => [fluidKey(id), n])], far: c.dim === s.dim ? Math.hypot(c.x - s.x, c.y - s.y, c.z - s.z) : Infinity })).filter(p => p.items.length).sort((a, b) => a.far - b.far)];
+      ...Object.entries(s.containers || {}).map(([key, c]) => ({ key, name: c.name, block: c.block, where: `${c.x}, ${c.y}, ${c.z}${c.dim === s.dim ? '' : ` in ${c.dim.split(':').pop().replace(/_/g, ' ')}`}, seen ${ago(c.seen)}`, items: [...Object.entries(c.items), ...Object.entries(c.fluids || {}).map(([id, n]) => [fluidKey(id), n])], far: c.dim === s.dim ? Math.hypot(c.x - s.x, c.y - s.y, c.z - s.z) : Infinity })).filter(p => p.items.length || p.block).sort((a, b) => a.far - b.far)];
+  };
+  /** Swaps the heading for a text field. Enter and leaving it save, Escape does not. */
+  const rename = (p, button) => {
+    const field = h('input', { type: 'text', className: 'naming', value: p.name, maxLength: 40, placeholder: p.block || p.name, 'aria-label': `Name for ${p.name} at ${p.where}, empty for the game's name` });
+    let keys = false;
+    field.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== 'Escape') return; keys = true; if (e.key === 'Escape') field.value = p.name; field.blur(); });
+    field.addEventListener('blur', async () => {
+      if (field.value.trim() !== p.name) await post('api/containers', { key: p.key, name: field.value });
+      field.classList.remove('naming');
+      draw();
+      if (keys) [...out.querySelectorAll('[data-key]')].find(b => b.dataset.key === p.key)?.focus();
+    }, { once: true });
+    button.parentElement.replaceChildren(field);
+    field.select();
   };
   /** One container as a grid of slots. The line below names the item under the pointer or focus. */
   const chest = p => {
@@ -21,7 +35,7 @@ export default function (root, args) {
     const rest = [solid.length ? `${plural(solid.length, 'kind', 'kinds')}, ${plural(total, 'item', 'items')}` : '', ...p.items.filter(([id]) => isFluidKey(id)).map(([id, n]) => `${count(id, n)} ${itemName(id)}`)].filter(Boolean).join(', ') || 'Empty';
     const cap = h('p', { className: 'cap' }, rest);
     const say = text => () => { cap.textContent = text; };
-    return h('section', { className: 'chest' }, h('div', { className: 'head' }, h('h2', null, p.name), h('span', { className: 'muted' }, p.where)),
+    return h('section', { className: 'chest' }, h('div', { className: 'head' }, h('div', { className: 'row' }, h('h2', null, p.name), p.key ? h('button', { className: 'btn quiet', 'data-key': p.key, 'aria-label': `Rename ${p.name} at ${p.where}`, onclick: e => rename(p, e.currentTarget) }, 'Rename') : null), h('span', { className: 'muted' }, p.where)),
       h('div', { className: 'slots' }, p.items.sort((a, b) => b[1] - a[1]).map(([id, n]) => { const text = `${itemName(id)}, ${count(id, n)}`; return slot(stackOf(id), n, 32, { 'aria-label': `${text}. Show everywhere`, onclick: () => { query = input.value = itemName(id); draw(); input.focus(); }, onmouseenter: say(text), onfocus: say(text), onmouseleave: say(rest), onblur: say(rest) }); })), cap);
   };
   const drawFood = words => {
@@ -45,6 +59,8 @@ export default function (root, args) {
     }
   };
   const draw = () => {
+    // Something new in a chest must not take away the field someone is typing in.
+    if (out.querySelector('.naming')) return;
     if (!live.state.inWorld) { out.replaceChildren(h('p', { className: 'empty' }, 'Join a world to see your items.')); return; }
     const words = query.toLowerCase().split(/\s+/).filter(Boolean), all = places();
     if (view === 'food') return drawFood(words);

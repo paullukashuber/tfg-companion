@@ -3,6 +3,9 @@
 ## 0.11.0
 
 - **Craft now.** The goal on the Now page tells the parts you can craft right away from those that wait for others, and how many of them your items are enough for.
+- **One round through your chests.** The Now page lists what to take out of which container for your goal, with as few stops as it can find. Parts you have already crafted are on the list too.
+- **Names for your containers.** Call a chest "Ores" or "Kitchen" on the Storage page. The name shows everywhere and stays until you break the block.
+- **Alloys from what you have.** The alloy calculator shows how many ingots of each metal you own, and the most you can make with them.
 - **Plan the item under the mouse.** Point at an item in your inventory or in EMI and press a key, and its crafting plan opens on the website. Set the key in the controls menu under "TFG Companion".
 - **From raw material to ore.** Raw materials on the Crafting page link to the ores that give them.
 - **Alerts you can hear.** A sound comes with the messages about finished things and stopped machines. You can switch it off in the settings.

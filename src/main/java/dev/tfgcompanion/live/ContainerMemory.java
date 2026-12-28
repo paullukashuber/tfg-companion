@@ -137,7 +137,7 @@ public final class ContainerMemory {
 
     private static @Nullable JsonObject withFluids(JsonObject container, @Nullable JsonObject fluids) {
         final boolean noItems = container.getAsJsonObject("items").size() == 0;
-        if (fluids == null && noItems) return null;
+        if (fluids == null && noItems && !container.has("block")) return null;
         final JsonObject copy = container.deepCopy();
         copy.remove("fluids");
         if (fluids != null) copy.add("fluids", fluids);
@@ -208,7 +208,8 @@ public final class ContainerMemory {
         entry.add("items", items);
         entry.add("food", food);
         if (fluids != null) entry.add("fluids", fluids);
-        put(key, nothing ? null : entry);
+        ContainerNames.keep(entry, old);
+        put(key, nothing && !entry.has("block") ? null : entry);
     }
 
     private static String key(Minecraft mc, BlockPos pos) {

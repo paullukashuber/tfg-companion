@@ -8,6 +8,7 @@ import com.sun.net.httpserver.HttpServer;
 import dev.tfgcompanion.CompanionConfig;
 import dev.tfgcompanion.TfgCompanion;
 import dev.tfgcompanion.export.ExportManager;
+import dev.tfgcompanion.live.ContainerNames;
 import dev.tfgcompanion.live.Goals;
 import dev.tfgcompanion.live.LiveState;
 import dev.tfgcompanion.live.Machines;
@@ -175,6 +176,15 @@ public final class WebServer {
                 }
                 final String key = body.get("remove").getAsString();
                 onClient(mc, () -> { WorldStore.setMachines(Machines.remove(WorldStore.machines(), key)); return true; });
+                json(exchange, "{\"ok\":true}");
+            }
+            case "/api/containers" -> {
+                if (!isText(body, "key") || !isText(body, "name")) {
+                    text(exchange, 400, "key and name are required");
+                    return;
+                }
+                final String key = body.get("key").getAsString(), name = body.get("name").getAsString();
+                onClient(mc, () -> { WorldStore.setContainers(ContainerNames.rename(WorldStore.containers(), key, name)); return true; });
                 json(exchange, "{\"ok\":true}");
             }
             case "/api/show" -> {
